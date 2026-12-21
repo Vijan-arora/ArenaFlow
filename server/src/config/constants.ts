@@ -1,11 +1,14 @@
+import { createRequire } from 'node:module';
 // Application-wide constants. Every tunable number lives here so behaviour
 // is auditable in one place.
 
 /** Fallback HTTP port when the hosting platform does not inject one via PORT. */
 export const DEFAULT_PORT = 8080;
 
-/** Reported by GET /api/health so a deploy can be matched to a commit. */
-export const APP_VERSION = '1.0.0';
+/** Reported by GET /api/health from the server package. */
+export const APP_VERSION = (
+  createRequire(import.meta.url)('../../package.json') as { version: string }
+).version;
 
 /** Maximum accepted JSON request body. */
 export const JSON_BODY_LIMIT = '100kb';
