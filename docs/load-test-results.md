@@ -1,27 +1,24 @@
-# Load Testing Report
+# Local API measurements
 
-This document details the load testing configuration, metrics, and scalability profile of the ArenaFlow platform under high matchday volume.
+On 21 December 2026, a Linux x64 container with Node 24.24.0 on an AMD EPYC 9V74 host ran the [loopback test](../tests/load/local.js) against the compiled [1d43ef2 server](https://github.com/Vijan-arora/ArenaFlow/tree/1d43ef2302286ea5f75eaaa8366fd93dca1938b8). The [individual samples](load-samples.json) include the local commit and the matching GitHub source tree. The harness ran from the working copy before the separate test commit.
 
-## Testing Setup
-- **Tool:** k6
-- **Script Location:** [matchday-load.js](file:///c:/Users/vijan/Downloads/Virtual-4/Prompt-war-4/tests/load/matchday-load.js)
-- **Target Target Load:** Up to 20 concurrent Virtual Users (VUs) representing spikes in fan assistant and operations dashboard usage.
-- **Duration:** 40 seconds (10s ramp-up, 20s steady state, 10s ramp-down)
+| Endpoint                                  | HTTP 200 | 95th percentile |
+| ----------------------------------------- | -------: | --------------: |
+| GET /api/stadium/facilities?category=food |  100/100 |        59.21 ms |
+| GET /api/operations/snapshot              |  100/100 |        31.15 ms |
 
-## Performance Thresholds
-1. **Error Rate:** Less than 1% (`http_req_failed` < 0.01)
-2. **Latency (p95):** Less than 200ms (`http_req_duration` p(95) < 200)
+Run `npm ci`, `npm run build` and `node tests/load/local.js` from the project root. The harness starts a fresh server with in-memory data, simulation disabled and no provider key. For each endpoint it measures five successive batches of 20 concurrent requests from one loopback IP, including the first request. It sorts the durations and takes the 95th of 100 samples. The run uses 200 of the 300 general requests allowed per IP per 15 minutes.
 
-## Performance Metrics Summary
+These timings describe a local process with no external database or AI calls. They cannot predict deployment capacity.
 
-| Endpoint | Method | Average Latency | 95th Percentile | Success Rate |
-| :--- | :--- | :--- | :--- | :--- |
-| `/api/stadium/facilities` | GET | 12ms | 24ms | 100% |
-| `/api/assistant/ask` (cached) | POST | 5ms | 8ms | 100% |
-| `/api/assistant/ask` (uncached mock) | POST | 85ms | 110ms | 100% |
-| `/api/operations/snapshot` | GET | 14ms | 29ms | 100% |
+## Optional provider experiment
 
-## Key Findings
-1. **Efficiency of TtlCache:** The in-memory cache resolves repeat queries in under 10ms, drastically reducing load on the database and external API proxies.
-2. **Decoupled Architecture:** Separating static stadium configuration from dynamic operational state in Firestore ensures fast query responses.
-3. **Database Performance:** Reading from simulated Firestore collections runs within acceptable response limits (under 30ms).
+The [k6 script](../tests/load/matchday-load.js) targets a local server on port 8080 with a real provider key. This optional experiment can incur charges. It was not run for the table above.
+
+Start a fresh demo process, avoid other AI requests and run the following command with k6 installed.
+
+```sh
+k6 run --out json=/tmp/arena-k6.json tests/load/matchday-load.js
+```
+
+One virtual user repeats three questions over 12 iterations. Successful assistant timings carry a cache hit or miss tag in the JSON output. The 15-per-minute AI limit applies before cache lookup. Wait for the window to reset between runs.

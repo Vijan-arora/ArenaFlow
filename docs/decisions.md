@@ -1,61 +1,21 @@
-# Architecture Decision Records
+# Design decisions and limitations
 
-Short records of the load-bearing decisions behind ArenaFlow. Each is
-context → decision → tradeoff.
+## One application origin
 
-## ADR-1: Single Render service serves both API and client
+Serving the production bundle from Express keeps deep links and API paths on one origin. The production build must include client/dist and server/dist. Express trusts one reverse proxy. Revisit that setting when changing hosting topology.
 
-**Context.** The judge and fans need one URL; running separate frontend and
-backend services doubles deploy surface and adds a CORS hop.
-**Decision.** One Express service serves the built React bundle as static
-assets and hosts the `/api` routes; the SPA fallback returns `index.html`
-for non-API routes.
-**Tradeoff.** The frontend cannot scale independently of the API. At demo
-scale this is irrelevant, and it removes cross-origin complexity and a second
-cold-start budget.
+## Demo and staff data
 
-## ADR-2: Simulated crowd telemetry, not a real sensor feed
+The public experience defaults to in-memory samples so a fresh installation works without cloud credentials. Optional persistent sample data uses separate Firestore collections. A staff token selects read-only operations with no demo writes. Staff access is a shared credential and needs stronger identity controls for sensitive deployments. See the [security policy](../SECURITY.md).
 
-**Context.** Crowd-management and operational-intelligence features need a
-_live_ signal, but there is no real turnstile/sensor feed available for a
-hackathon venue.
-**Decision.** A server-side simulator performs a bounded random walk over
-each zone's occupancy in Firestore on a fixed interval. Every read path
-(`getSnapshot`) is identical to what a real feed would produce.
-**Tradeoff.** Numbers are synthetic. Because the simulator only writes the
-same documents a real ingest would write, replacing it with a sensor stream
-touches one function and leaves the API, UI and tests unchanged.
+## Simulation and freshness
 
-## ADR-3: Gemini API key in Render environment variables
+A deterministic projection avoids a scheduled writer in each replica. Only occupancy and refill counts vary in the simulation. Incidents and other sustainability values are examples. A new retrieval timestamp alone never means that a sensor supplied new data. The snapshot revision controls reuse of AI advice.
 
-**Context.** The server needs a Gemini credential; it must never appear in
-the repo, image, or git history.
-**Decision.** The key is set as a Render environment variable in the Render
-dashboard. Local development reads it from a gitignored `.env`.
-**Tradeoff.** Rotating the key requires updating the Render env var and
-redeploying. That is the correct default for a public demo where key
-isolation matters more than hot rotation.
+## Graceful degradation
 
-## ADR-4: Per-instance in-memory TTL cache, not Redis
+A failed request does not establish that a device is offline. The dashboard keeps useful state and schedules a retry. The assistant can answer common venue questions from local records. The local summary only reports numbers available in the snapshot. Neither fallback calls Gemini.
 
-**Context.** Identical assistant questions (the quick actions) and rapid
-briefing clicks would otherwise re-run Gemini inference, adding latency and
-cost.
-**Decision.** A small bounded TTL cache in process memory backs both the
-assistant answers and the briefing. The service keeps one warm instance
-running, so one warm instance absorbs the common case.
-**Tradeoff.** The cache is not shared across instances, so a scale-out event
-yields a brief cache-miss window. A shared cache (Redis) is the upgrade path
-if the service ever runs many instances; it is unjustified infrastructure
-at this scale.
+## Cost and measurement
 
-## ADR-5: Language handled in the prompt, not a UI i18n framework
-
-**Context.** The assistant must answer in five languages, but the _UI_ chrome
-is a thin shell around model-generated content.
-**Decision.** The selected language is passed to Gemini, which writes the
-answer in that language; the UI itself stays in English. No i18n library is
-added.
-**Tradeoff.** UI labels are not localized, only the assistant's answers. For
-a matchday assistant the answer is the product; adding `i18next` and message
-catalogues for a handful of static labels would be weight without value.
+The server applies per-process rate limits before reading AI caches. Multiple replicas do not share their counters or cache. A deployment requiring a global spending limit needs a shared limiter or a provider budget. Browser tests exercise deterministic local responses. A separate manual smoke test verifies the provider through an explicit deployment URL.
