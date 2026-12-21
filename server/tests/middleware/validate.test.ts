@@ -72,30 +72,15 @@ describe('validate middleware', () => {
       const res = {} as Response;
       const next = vi.fn();
 
-      // Trigger validation which will throw a badRequest AppError with "Invalid request" message
-      validateBody(z.any().refine(() => false, { message: 'never' }))(req, res, next);
-
-      const next2 = vi.fn();
-      // Let's call the validation directly or assert on validation with a custom empty issue
-      // We can also trigger the middleware with a mock schema that fails and returns empty issues
-      // Since firstIssue is internal, we trigger it via validation where z.string().safeParse(undefined) is mocked,
-      // but simpler is to mock z.ZodError.prototype.issues to be empty.
-      const originalIssues = Object.getOwnPropertyDescriptor(zodError, 'issues');
-      Object.defineProperty(zodError, 'issues', { value: [] });
-
-      // Let's trigger a parse failure manually by mocking z.ZodType schema's safeParse
       const customSchema = {
         safeParse: () => ({ success: false, error: zodError }),
       } as unknown as z.ZodTypeAny;
 
-      validateBody(customSchema)(req, res, next2);
-      expect(next2).toHaveBeenCalledTimes(1);
-      const err = next2.mock.calls[0]![0];
+      validateBody(customSchema)(req, res, next);
+      expect(next).toHaveBeenCalledTimes(1);
+      const err = next.mock.calls[0]![0];
       expect((err as AppError).message).toBe('Invalid request');
 
-      if (originalIssues) {
-        Object.defineProperty(zodError, 'issues', originalIssues);
-      }
     });
   });
 });

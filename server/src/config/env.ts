@@ -20,7 +20,7 @@ const envSchema = z
     ALLOWED_ORIGINS: z.string().default(''),
     LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
     TELEMETRY_SIM_ENABLED: booleanFlag,
-    USE_FAKE_FIRESTORE: booleanFlag.default('true'),
+    USE_FAKE_FIRESTORE: booleanFlag.default(true),
   })
   .refine(
     (config) =>
