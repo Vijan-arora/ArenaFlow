@@ -31,13 +31,16 @@ function describeFacilities(): string {
 
 function describeTransit(): string {
   return VENUE.transit
-    .map((route) => `- ${route.name} (${route.mode}): ${route.guidance}`)
+    .map(
+      (route) =>
+        `- ${route.name} (${route.mode}, accessible: ${route.accessible ? 'yes' : 'no'}): ${route.guidance}`,
+    )
     .join('\n');
 }
 
 /**
  * Builds the compact venue description that grounds assistant answers,
- * so the model answers from real venue data instead of inventing it.
+ * so the model answers from sample venue data instead of inventing it.
  */
 export function buildGroundingContext(): string {
   return [

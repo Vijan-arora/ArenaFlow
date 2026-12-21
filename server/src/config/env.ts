@@ -6,20 +6,30 @@ import { DEFAULT_PORT } from './constants.js';
 
 const booleanFlag = z
   .enum(['true', 'false'])
-  .default('true')
+  .default('false')
   .transform((value) => value === 'true');
 
-const envSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  PORT: z.coerce.number().int().positive().default(DEFAULT_PORT),
-  GEMINI_API_KEY: z.string().min(1, 'GEMINI_API_KEY is required'),
-  GEMINI_MODEL: z.string().min(1).default('gemini-2.5-flash'),
-  GOOGLE_CLOUD_PROJECT: z.string().optional(),
-  ALLOWED_ORIGINS: z.string().default(''),
-  LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
-  TELEMETRY_SIM_ENABLED: booleanFlag,
-  USE_FAKE_FIRESTORE: booleanFlag.default('false'),
-});
+const envSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    PORT: z.coerce.number().int().positive().default(DEFAULT_PORT),
+    GEMINI_API_KEY: z.string().trim().default(''),
+    GEMINI_MODEL: z.string().min(1).default('gemini-3.5-flash-lite'),
+    GOOGLE_CLOUD_PROJECT: z.string().optional(),
+    ALLOWED_ORIGINS: z.string().default(''),
+    LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
+    TELEMETRY_SIM_ENABLED: booleanFlag,
+    USE_FAKE_FIRESTORE: booleanFlag.default('true'),
+  })
+  .refine(
+    (config) =>
+      config.NODE_ENV === 'test' ||
+      !['test-key', 'your-gemini-api-key'].includes(config.GEMINI_API_KEY),
+    {
+      path: ['GEMINI_API_KEY'],
+      message: 'Remove placeholder keys or configure a real key.',
+    },
+  );
 
 /** Validated application configuration derived from process.env. */
 export type Env = z.infer<typeof envSchema>;

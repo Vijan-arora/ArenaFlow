@@ -1,76 +1,42 @@
-// Gemini access through the official @google/genai SDK. One client is
-// shared across requests; every call gets a hard timeout and one retry.
 import { GoogleGenAI } from '@google/genai';
-
 import { env } from '../config/env.js';
-import {
-  GEMINI_MAX_OUTPUT_TOKENS,
-  GEMINI_THINKING_BUDGET,
-  GEMINI_TIMEOUT_MS,
-} from '../config/constants.js';
+import { GEMINI_MAX_OUTPUT_TOKENS, GEMINI_TIMEOUT_MS } from '../config/constants.js';
 import { AppError } from './app-error.js';
 import { logger } from './logger.js';
 
 let client: GoogleGenAI | undefined;
 
-function getClient(): GoogleGenAI {
-  client ??= new GoogleGenAI({ apiKey: env.GEMINI_API_KEY });
-  return client;
+/** Keep provider errors out of logs because they can include request data. */
+function providerStatus(error: unknown): number | undefined {
+  return error instanceof Error && 'status' in error && typeof error.status === 'number'
+    ? error.status
+    : undefined;
 }
 
-async function requestText(prompt: string): Promise<string | undefined> {
-  if (env.GEMINI_API_KEY === 'test-key' && env.NODE_ENV !== 'test') {
-    if (prompt.includes('Reply in Arabic.')) {
-      return 'بوابة 6 هي المدخل الرئيسي.';
-    }
-    if (prompt.includes('Reply in Spanish.')) {
-      return 'La puerta 6 es la entrada principal.';
-    }
-    if (prompt.includes('Reply in French.')) {
-      return 'La porte 6 est l\'entrée principale.';
-    }
-    if (prompt.includes('Reply in Portuguese.')) {
-      return 'O portão 6 é a entrada principal.';
-    }
-    return 'Mock answer grounded in venue data.';
-  }
-
-  const response = await getClient().models.generateContent({
-    model: env.GEMINI_MODEL,
-    contents: prompt,
-    config: {
-      maxOutputTokens: GEMINI_MAX_OUTPUT_TOKENS,
-      thinkingConfig: { thinkingBudget: GEMINI_THINKING_BUDGET },
-      abortSignal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
-    },
-  });
-  return response.text;
-}
-
-/**
- * Generates plain text from Gemini for the given prompt.
- *
- * Transient failures are retried once; persistent failures surface as a 502
- * AppError so the client sees a sanitized, actionable message.
- *
- * @param prompt - Full prompt including system framing and grounding data.
- * @returns The model's text response.
- */
 export async function generateText(prompt: string): Promise<string> {
-  let text: string | undefined;
-  try {
-    text = await requestText(prompt);
-  } catch (firstError) {
-    logger.warn({ err: firstError }, 'Gemini call failed, retrying once');
+  if (!env.GEMINI_API_KEY) {
+    throw new AppError(503, 'AI_DISABLED', 'AI is off for this demo.');
+  }
+  client ??= new GoogleGenAI({ apiKey: env.GEMINI_API_KEY });
+  for (let attempt = 1; attempt <= 2; attempt++) {
     try {
-      text = await requestText(prompt);
-    } catch (secondError) {
-      logger.error({ err: secondError }, 'Gemini call failed after retry');
-      throw AppError.upstreamFailure('gemini', 'The AI service is temporarily unavailable.');
+      const response = await client.models.generateContent({
+        model: env.GEMINI_MODEL,
+        contents: prompt,
+        config: {
+          maxOutputTokens: GEMINI_MAX_OUTPUT_TOKENS,
+          abortSignal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
+        },
+      });
+      const text = response.text?.trim();
+      if (text) return text;
+      logger.warn({ model: env.GEMINI_MODEL }, 'Empty Gemini response');
+      break;
+    } catch (error) {
+      const status = providerStatus(error);
+      logger.warn({ status, model: env.GEMINI_MODEL, attempt }, 'Gemini generation failed');
+      if (status !== undefined && status < 500) break;
     }
   }
-  if (text === undefined || text.trim() === '') {
-    throw AppError.upstreamFailure('gemini', 'The AI service returned an empty response.');
-  }
-  return text.trim();
+  throw AppError.upstreamFailure('gemini', 'The AI service is temporarily unavailable.');
 }

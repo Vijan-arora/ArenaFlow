@@ -128,3 +128,13 @@ describe('unknown routes', () => {
     expect(res.body.error.code).toBe('NOT_FOUND');
   });
 });
+
+it.each([
+  ['{', 400],
+  [JSON.stringify({ question: 'x'.repeat(103000) }), 413],
+] as const)('maps parser errors %#', async (body, status) => {
+  const res = await request(app).post('/api/assistant/ask').type('json').send(body);
+  expect(res.status).toBe(status);
+  expect(res.header['x-request-id']).toBeTruthy();
+  expect(res.body.error.message.length).toBeLessThan(100);
+});

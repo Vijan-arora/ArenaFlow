@@ -46,3 +46,21 @@ describe('generateText', () => {
     expect((error as AppError).statusCode).toBe(502);
   });
 });
+
+it('does not retry permanent provider errors', async () => {
+  generateContentMock
+    .mockReset()
+    .mockRejectedValue(Object.assign(new Error('bad request'), { status: 400 }));
+  await expect(generateText('question')).rejects.toMatchObject({ statusCode: 502 });
+  expect(generateContentMock).toHaveBeenCalledTimes(1);
+});
+it('skips generation without a key', async () => {
+  const { env } = await import('../../src/config/env.js');
+  const key = env.GEMINI_API_KEY;
+  try {
+    env.GEMINI_API_KEY = '';
+    await expect(generateText('question')).rejects.toMatchObject({ code: 'AI_DISABLED' });
+  } finally {
+    env.GEMINI_API_KEY = key;
+  }
+});

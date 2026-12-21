@@ -1,6 +1,7 @@
 // Express application wiring: security middleware, API routes, and static
 // serving of the built React client. Route handlers dispatch to feature
 // services; errors funnel into the central error handler.
+import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -78,6 +79,10 @@ export function buildApp(): express.Express {
   );
   app.use(cors({ origin: corsOrigins() }));
   app.use(compression());
+  app.use((_req, res, next) => {
+    res.setHeader('X-Request-Id', randomUUID());
+    next();
+  });
   app.use(express.json({ limit: JSON_BODY_LIMIT }));
 
   // Liveness endpoint. Placed under /api so it shares the same base path as
