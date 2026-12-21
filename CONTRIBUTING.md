@@ -1,40 +1,11 @@
 # Contributing to ArenaFlow
 
-Thank you for your interest in contributing to ArenaFlow! Here are the guidelines to get started.
+Start a branch from main. Follow the [setup guide](README.md#run-locally) and use sample data. The local checks do not need a provider key.
 
-## Development Workflow
+1. Add a regression test for the behavior you are changing.
+2. Run `npm run format` and review the diff.
+3. Run `npx playwright install chromium`, then `bash scripts/preflight.sh` from the root with port 8080 free. Use `npm run test:coverage` for a faster feedback cycle.
+4. Use a Conventional Commit message such as `fix(assistant): preserve the language on retry`.
+5. In your pull request describe the behavior, tests, any setup changes and screenshots for visible changes. Remove credentials and private data.
 
-1. **Fork and Clone**: Fork the repository on GitHub and clone your fork locally.
-2. **Branching**: Create a feature branch off of `main`:
-   ```bash
-   git checkout -b feat/your-feature-name
-   ```
-3. **Environment Setup**:
-   - Copy `.env.example` to `.env` and fill in necessary keys.
-   - Run `npm install` at the root to install all workspace dependencies.
-4. **Testing**:
-   - Run unit tests: `npm test`
-   - Run E2E tests: `npm run test:e2e`
-   - Verify coverage: `npm run test:coverage` (Target: 95%+)
-
-## Commit Message Guidelines
-
-We enforce Conventional Commits structure using `commitlint` and pre-commit hooks:
-- **feat**: A new feature
-- **fix**: A bug fix
-- **docs**: Documentation changes
-- **style**: Changes that do not affect the meaning of the code
-- **refactor**: A code change that neither fixes a bug nor adds a feature
-- **test**: Adding missing tests or correcting existing tests
-- **chore**: Changes to build process, auxiliary tools, and libraries
-
-Example:
-```
-feat(assistant): add Arabic language support and RTL rendering
-```
-
-## Pull Request Guidelines
-
-- Ensure linting and formatting pass: `npm run lint` and `npm run format`.
-- Ensure all tests pass.
-- Write clear descriptions of what changes were made and their visual impact (if any).
+Only run the deployed smoke test when you have permission to make provider requests. See [security reporting](SECURITY.md) for private concerns.

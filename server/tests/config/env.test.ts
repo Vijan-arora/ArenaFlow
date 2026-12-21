@@ -9,8 +9,8 @@ describe('loadEnv', () => {
     const env = loadEnv(VALID_ENV);
     expect(env.PORT).toBe(8080);
     expect(env.NODE_ENV).toBe('development');
-    expect(env.GEMINI_MODEL).toBe('gemini-2.5-flash');
-    expect(env.TELEMETRY_SIM_ENABLED).toBe(true);
+    expect(env.GEMINI_MODEL).toBe('gemini-3.5-flash-lite');
+    expect(env.TELEMETRY_SIM_ENABLED).toBe(false);
   });
 
   it('parses PORT as a number and TELEMETRY_SIM_ENABLED=false as a boolean', () => {
@@ -19,8 +19,11 @@ describe('loadEnv', () => {
     expect(env.TELEMETRY_SIM_ENABLED).toBe(false);
   });
 
-  it('rejects a missing GEMINI_API_KEY with a message naming the variable', () => {
-    expect(() => loadEnv({})).toThrowError(/GEMINI_API_KEY/);
+  it('allows local guidance without a key and rejects placeholder production keys', () => {
+    expect(loadEnv({}).GEMINI_API_KEY).toBe('');
+    expect(() => loadEnv({ NODE_ENV: 'production', GEMINI_API_KEY: 'test-key' })).toThrowError(
+      /GEMINI_API_KEY/,
+    );
   });
 
   it('rejects a non-numeric PORT', () => {
@@ -30,4 +33,9 @@ describe('loadEnv', () => {
   it('rejects an unknown LOG_LEVEL', () => {
     expect(() => loadEnv({ ...VALID_ENV, LOG_LEVEL: 'verbose' })).toThrowError(/LOG_LEVEL/);
   });
+});
+
+it('normalizes the retired Flash alias and preserves explicit model choices', () => {
+  expect(loadEnv({ GEMINI_MODEL: 'gemini-2.5-flash' }).GEMINI_MODEL).toBe('gemini-3.5-flash-lite');
+  expect(loadEnv({ GEMINI_MODEL: 'custom' }).GEMINI_MODEL).toBe('custom');
 });

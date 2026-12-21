@@ -12,6 +12,16 @@ export function notFoundHandler(req: Request, _res: Response, next: NextFunction
   next(AppError.notFound(`No route matches ${req.method} ${req.path}`));
 }
 
+function normalizeError(error: unknown): AppError {
+  if (error instanceof AppError) return error;
+  if (error instanceof Error && 'type' in error) {
+    if (error.type === 'entity.parse.failed') return AppError.badRequest('Malformed JSON.');
+    if (error.type === 'entity.too.large')
+      return new AppError(413, 'PAYLOAD_TOO_LARGE', 'Request too large.');
+  }
+  return new AppError(500, 'INTERNAL', INTERNAL_ERROR_MESSAGE);
+}
+
 /** Express error middleware: structured log + sanitized JSON body. */
 export function errorHandler(
   error: unknown,
@@ -19,18 +29,15 @@ export function errorHandler(
   res: Response,
   _next: NextFunction,
 ): void {
-  const appError =
-    error instanceof AppError
-      ? error
-      : new AppError(500, 'INTERNAL', error instanceof Error ? error.message : 'Unknown error');
-
+  const appError = normalizeError(error);
   logger.error(
     {
       code: appError.code,
       statusCode: appError.statusCode,
       method: req.method,
       path: req.path,
-      message: appError.message,
+      reason: appError.message,
+      requestId: res.getHeader('X-Request-Id'),
     },
     'Request failed',
   );

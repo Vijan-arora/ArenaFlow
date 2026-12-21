@@ -1,3 +1,5 @@
+import { quickQuestions } from './quick-questions.js';
+import { snapshotSchema, venueSchema } from './schemas.js';
 import type { OpsSnapshot, SupportedLanguage, VenueProfile } from './api-types.js';
 
 export type { VenueProfile } from './api-types.js';
@@ -122,7 +124,7 @@ const FALLBACK_VENUE: VenueProfile = {
       id: 'prayer-room',
       name: 'Multi-Faith Prayer Room',
       category: 'prayer',
-      location: 'Level 2, North Stand near section 205',
+      location: 'Level 2, East Stand near section 205',
       accessible: true,
       details:
         'Open from gates-open to one hour after the final whistle; ablution facilities adjacent.',
@@ -189,200 +191,124 @@ const FALLBACK_VENUE: VenueProfile = {
 };
 
 const STORAGE_KEYS = {
-  venue: 'arenaflow_venue_data',
+  venue: 'arenaflow_venue_data_v2',
   snapshot: 'arenaflow_ops_snapshot',
 };
 
-/**
- * Saves the static venue profile to localStorage for offline access.
- *
- * @param venue - The venue profile to store.
- */
 export function saveVenueData(venue: VenueProfile): void {
   try {
     localStorage.setItem(STORAGE_KEYS.venue, JSON.stringify(venue));
   } catch {
-    // Ignore Storage errors
+    /* The bundled profile is always available. */
   }
 }
 
-/**
- * Retrieves the cached venue profile from localStorage, falling back to the
- * in-memory default if absent or inaccessible.
- *
- * @returns The active venue profile.
- */
 export function getVenueData(): VenueProfile {
   try {
-    const cachedVenueStr = localStorage.getItem(STORAGE_KEYS.venue);
-    return cachedVenueStr ? (JSON.parse(cachedVenueStr) as VenueProfile) : FALLBACK_VENUE;
+    const stored = localStorage.getItem(STORAGE_KEYS.venue);
+    if (stored) return venueSchema.safeParse(JSON.parse(stored)).data ?? FALLBACK_VENUE;
   } catch {
-    return FALLBACK_VENUE;
+    /* Storage may be unavailable. */
   }
+  return FALLBACK_VENUE;
 }
 
-/**
- * Saves the latest operations snapshot to localStorage.
- *
- * @param snapshot - The snapshot object to store.
- */
 export function saveOpsSnapshot(snapshot: OpsSnapshot): void {
   try {
-    localStorage.setItem(STORAGE_KEYS.snapshot, JSON.stringify(snapshot));
+    if (snapshot.demo) localStorage.setItem(STORAGE_KEYS.snapshot, JSON.stringify(snapshot));
+    else localStorage.removeItem(STORAGE_KEYS.snapshot);
   } catch {
-    // Ignore Storage errors
+    /* Continue without persistence. */
   }
 }
 
-/**
- * Retrieves the cached operations snapshot from localStorage.
- *
- * @returns The cached snapshot, or null if not found.
- */
 export function getOpsSnapshot(): OpsSnapshot | null {
   try {
-    const cachedSnapshotStr = localStorage.getItem(STORAGE_KEYS.snapshot);
-    return cachedSnapshotStr ? (JSON.parse(cachedSnapshotStr) as OpsSnapshot) : null;
+    const raw = localStorage.getItem(STORAGE_KEYS.snapshot);
+    if (!raw) return null;
+    const data = snapshotSchema.safeParse(JSON.parse(raw)).data;
+    if (data?.demo) {
+      const age = Date.now() - Date.parse(data.generatedAt);
+      if (age >= 0 && age < 86400000) return data;
+    }
+    localStorage.removeItem(STORAGE_KEYS.snapshot);
   } catch {
-    return null;
+    /* Ignore malformed or unavailable storage. */
   }
+  return null;
 }
 
-const OFFLINE_ANSWERS: Record<
-  SupportedLanguage,
-  {
-    gates: string;
-    facilities: string;
-    transit: string;
-    accessible: string;
-    default: string;
-  }
-> = {
-  en: {
-    gates:
-      'Offline: Entry gates at Estadio Azteca are Gates 1 to 6. Accessible step-free entry is available at Gates 1, 3, 4, and 6.',
-    facilities:
-      'Offline: Facilities include Concourses with Food Courts, Water Refill Stations, Multi-Faith Prayer Room (L2 North Stand), and Family Room (L1 South Stand).',
-    transit:
-      'Offline: Transit options include Tren Ligero (Estadio Azteca station - step-free), FIFA Fan Shuttle (South Plaza Plaza), and official parking near Gate 6.',
-    accessible:
-      'Offline: Step-free gates are 1, 3, 4, and 6. Accessible seating platforms are in the West Stand lower via Gate 6. A sensory room is near section 230.',
-    default:
-      'Offline: Showing cached venue data. For direct assistance, please visit the Guest Services Desks located inside Gates 1, 4, and 6.',
-  },
-  es: {
-    gates:
-      'Sin conexión: Las puertas de entrada en el Estadio Azteca son las puertas 1 a 6. Las puertas accesibles y sin escalones son las 1, 3, 4 y 6.',
-    facilities:
-      'Sin conexión: Las instalaciones incluyen áreas de comida, estaciones de agua gratis, sala de oración multife (Nivel 2) y sala familiar (Nivel 1).',
-    transit:
-      'Sin conexión: Tren Ligero (estación Estadio Azteca - accesible), Lanzadera FIFA (Plaza Sur) y estacionamiento oficial cerca de la Puerta 6.',
-    accessible:
-      'Sin conexión: Las puertas accesibles son la 1, 3, 4 y 6. Las plataformas de asientos accesibles se encuentran en la tribuna oeste a través de la Puerta 6.',
-    default:
-      'Sin conexión: Mostrando datos guardados. Para obtener ayuda, visite los mostradores de atención al visitante en las puertas 1, 4 y 6.',
-  },
-  fr: {
-    gates:
-      "Hors ligne : Les portes d'accès sont les portes 1 à 6. Entrée accessible sans marche disponible aux portes 1, 3, 4 et 6.",
-    facilities:
-      "Hors ligne : Les installations comprennent des restaurants, des points d'eau gratuits, une salle de prière (L2) et une salle familiale (L1).",
-    transit:
-      'Hors ligne : Tren Ligero (station Estadio Azteca - accessible), Navette FIFA Fan Shuttle (Plaza Sud) et parking officiel près de la Porte 6.',
-    accessible:
-      "Hors ligne : Les portes d'accès sans marches sont 1, 3, 4 et 6. Les plateformes de sièges accessibles sont situées dans la tribune ouest.",
-    default:
-      'Hors ligne : Affichage des données locales. Pour toute aide, veuillez vous adresser aux bureaux des services aux visiteurs aux portes 1, 4 et 6.',
-  },
-  pt: {
-    gates:
-      'Offline: Os portões de entrada são os portões 1 a 6. Entrada acessível sem degraus disponível nos portões 1, 3, 4 e 6.',
-    facilities:
-      'Offline: As instalações incluem praças de alimentação, estações de água grátis, sala de oração (L2) e sala de cuidados familiares (L1).',
-    transit:
-      'Offline: Opções de trânsito incluem Tren Ligero (Estação Estadio Azteca - acessível), FIFA Fan Shuttle (Praça Sul) e estacionamento oficial.',
-    accessible:
-      'Offline: Portões acessíveis são 1, 3, 4 e 6. Plataformas de assentos acessíveis estão localizadas na arquibancada oeste via Portão 6.',
-    default:
-      'Offline: Mostrando dados armazenados em cache. Para obter ajuda, visite os balcões de atendimento aos visitantes nos portões 1, 4 e 6.',
-  },
-  ar: {
-    gates:
-      'وضع غير متصل بالشبكة: بوابات الدخول في أستاد أزتيكا هي البوابات من 1 إلى 6. يتوفر مدخل سهل وخالٍ من الدرج في البوابات 1 و 3 و 4 و 6.',
-    facilities:
-      'وضع غير متصل بالشبكة: تشمل المرافق صالات طعام، ومحطات تعبئة مياه مجانية، وغرفة صلاة متعددة الأديان (الطابق الثاني)، وغرفة رعاية عائلية.',
-    transit:
-      'وضع غير متصل بالشبكة: خيارات النقل تشمل القطار الخفيف (محطة أستاد أزتيكا - سهلة الوصول)، وحافلة مشجعي الفيفا، ومواقف السيارات الرسمية.',
-    accessible:
-      'وضع غير متصل بالشبكة: البوابات الخالية من الدرج هي 1 و 3 و 4 و 6. منصات المقاعد المخصصة لذوي الاحتياجات الخاصة متوفرة في المدرج الغربي.',
-    default:
-      'وضع غير متصل بالشبكة: يتم عرض بيانات الموقع المخزنة مؤقتًا. للحصول على المساعدة المباشرة، يرجى زيارة مكاتب خدمات الضيوف في البوابات 1 و 4 و 6.',
-  },
-};
+const labels = {
+  en: ['Local guide', 'Step-free gates', 'Gate', 'Guest Services', 'Section'],
+  es: ['Guía local', 'Puertas accesibles', 'Puerta', 'Atención al visitante', 'Sección'],
+  fr: ['Guide local', 'Portes accessibles', 'Porte', 'Services aux visiteurs', 'Section'],
+  pt: ['Guia local', 'Portões acessíveis', 'Portão', 'Atendimento ao visitante', 'Seção'],
+  ar: ['دليل محلي', 'بوابات بدون درجات', 'بوابة', 'خدمات الزوار', 'القسم'],
+} as const;
 
-type OfflineCategory = 'gates' | 'facilities' | 'transit' | 'accessible';
+const intents = [
+  ['first-aid', /first aid|medical|primeros auxilios|secours|socorros|إسعاف/],
+  ['sensory-room', /sensory|sensorial|sensorielle|حسية/],
+  ['accessible-seating', /access|acces|step.free|wheelchair|mobility|fauteuil|cadeira|كرسي|إعاقة/],
+  ['prayer-room', /prayer|pray|oración|prière|oração|صلاة/],
+  ['water-refill', /water|refill|agua|água|eau|ماء/],
+  ['food', /food|\beat\b|comida|refeição|nourriture|طعام/],
+  ['family-room', /family|famille|familia|família|عائلة/],
+  ['bus', /\bbus\b|autobús|ônibus|حافل/],
+  ['shuttle', /shuttle|lanzadera|navette|نقل/],
+  ['metro', /metro|métro|metrô|train|مترو|transit|transport/],
+  ['parking', /parking|estacionamiento|estacionamento|موقف/],
+  ['gate', /gate|entrance|puerta|porte|portão|بواب/],
+] as const;
 
-/** Keywords (across all supported languages) that route a question to each
- *  canned offline category. Checked in order; first match wins. */
-const CATEGORY_KEYWORDS: readonly (readonly [OfflineCategory, readonly string[]])[] = [
-  ['gates', ['gate', 'entrance', 'section', 'بواب', 'مدخل', 'puerta', 'porte', 'portão']],
-  [
-    'facilities',
-    [
-      'food',
-      'eat',
-      'water',
-      'refill',
-      'prayer',
-      'family',
-      'طعام',
-      'ماء',
-      'صلاة',
-      'comida',
-      'nourriture',
-      'refeição',
-    ],
-  ],
-  [
-    'transit',
-    ['metro', 'transit', 'bus', 'shuttle', 'transport', 'حافل', 'مترو', 'autobús', 'ônibus'],
-  ],
-  [
-    'accessible',
-    [
-      'access',
-      'wheelchair',
-      'step-free',
-      'disab',
-      'mobility',
-      'كرسي',
-      'سهل',
-      'accesible',
-      'cadeira',
-      'fauteuil',
-    ],
-  ],
-];
-
-/** Picks the offline canned-answer category a free-text question maps to,
- *  or `null` if nothing matches (caller falls back to the default answer). */
-function matchOfflineCategory(query: string): OfflineCategory | null {
-  const match = CATEGORY_KEYWORDS.find(([, keywords]) =>
-    keywords.some((keyword) => query.includes(keyword)),
-  );
-  return match ? match[0] : null;
+function resolveQuestion(question: string) {
+  const quick = quickQuestions.get(question);
+  const q = question.toLowerCase().replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 1632));
+  const section =
+    quick === 'section-150' ? '150' : /(?:section|sección|seção|قسم)\s*(\d+)/.exec(q)?.[1];
+  const intent = quick ?? intents.find(([, pattern]) => pattern.test(q))?.[0];
+  return { section, intent };
 }
 
-/**
- * Picks a canned response for the fan question based on keyword matching when the client is offline.
- *
- * @param question - The raw user query.
- * @param language - The preferred language code.
- * @returns The canned offline response string.
- */
 export function getOfflineAssistantResponse(question: string, language: SupportedLanguage): string {
-  const query = question.toLowerCase();
-  const answers = OFFLINE_ANSWERS[language];
-  const category = matchOfflineCategory(query);
-  return category ? answers[category] : answers.default;
+  const venue = getVenueData();
+  const [guide, stepFree, gateLabel, help, sectionLabel] = labels[language];
+  const { section, intent } = resolveQuestion(question);
+  const accessible = venue.gates
+    .filter((g) => g.accessible)
+    .map((g) => g.id.replace('gate-', ''))
+    .join(', ');
+  const missing = {
+    en: 'No verified route in this sample. Check with',
+    es: 'No hay una ruta verificada en este ejemplo. Consulta con',
+    fr: 'Aucun itinéraire vérifié dans cet exemple. Contactez',
+    pt: 'Nenhuma rota verificada neste exemplo. Consulte',
+    ar: 'لا يوجد مسار مؤكد في هذا المثال. تواصل مع',
+  };
+  const fallback = guide + ' · ' + missing[language] + ' ' + help + '.';
+  if (section) {
+    const gate = venue.gates.find((g) => {
+      const range = /(\d+)[–-](\d+)/.exec(g.serves);
+      return range && Number(section) >= Number(range[1]) && Number(section) <= Number(range[2]);
+    });
+    if (!gate || (intent === 'accessible-seating' && !gate.accessible)) return fallback;
+    return [
+      guide,
+      sectionLabel + ' ' + section,
+      gateLabel + ' ' + gate.id.replace('gate-', ''),
+      gate.serves,
+    ].join(' · ');
+  }
+  if (!intent) return fallback;
+  if (intent === 'gate')
+    return (
+      guide + ' · ' + stepFree + ' ' + accessible + '\n' + venue.gates.map((g) => g.name).join('\n')
+    );
+  const route = venue.transit.find((item) => item.mode === intent);
+  if (route) return guide + ' · ' + route.name + '\n' + route.guidance;
+  const results = venue.facilities.filter((f) => f.id.startsWith(intent));
+  if (!results.length) return fallback;
+  const prefix =
+    intent === 'accessible-seating' ? guide + ' · ' + stepFree + ' ' + accessible : guide;
+  return [prefix, ...results.map((f) => f.name + ' — ' + f.location + '. ' + f.details)].join('\n');
 }

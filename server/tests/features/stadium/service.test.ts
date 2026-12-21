@@ -35,3 +35,17 @@ describe('buildGroundingContext', () => {
     }
   });
 });
+
+it('places numbered facilities in the stand assigned to that section', () => {
+  for (const facility of VENUE.facilities) {
+    const match = /(\w+) Stand near section (\d+)/.exec(facility.location);
+    if (!match) continue;
+    const section = Number(match[2]);
+    const gate = VENUE.gates.find((g) => {
+      const range = /(\d+)–(\d+)/.exec(g.serves);
+      return range && section >= Number(range[1]) && section <= Number(range[2]);
+    });
+    expect(gate?.serves).toContain(match[1]);
+  }
+  expect(buildGroundingContext()).toContain('bus, accessible: no');
+});

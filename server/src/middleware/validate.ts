@@ -18,14 +18,14 @@ function firstIssue(error: z.ZodError): string {
 }
 
 /** Parses and replaces `req.body` with the schema's typed output, or 400s. */
-export function validateBody(schema: z.ZodTypeAny): RequestHandler {
+export function validateBody(schema: z.ZodType): RequestHandler {
   return (req: Request, _res: Response, next: NextFunction) => {
     const result = schema.safeParse(req.body);
     if (!result.success) {
       next(AppError.badRequest(firstIssue(result.error)));
       return;
     }
-    req.body = result.data as unknown;
+    req.body = result.data;
     next();
   };
 }
@@ -34,14 +34,14 @@ export function validateBody(schema: z.ZodTypeAny): RequestHandler {
  * Parses `req.query` against the schema, storing the typed result on
  * `res.locals[VALIDATED_QUERY_KEY]` for the route handler to read back.
  */
-export function validateQuery(schema: z.ZodTypeAny): RequestHandler {
+export function validateQuery(schema: z.ZodType): RequestHandler {
   return (req: Request, res: Response, next: NextFunction) => {
     const result = schema.safeParse(req.query);
     if (!result.success) {
       next(AppError.badRequest(firstIssue(result.error)));
       return;
     }
-    res.locals[VALIDATED_QUERY_KEY] = result.data as unknown;
+    res.locals[VALIDATED_QUERY_KEY] = result.data;
     next();
   };
 }

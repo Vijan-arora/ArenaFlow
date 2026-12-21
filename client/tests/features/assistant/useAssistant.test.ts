@@ -55,10 +55,10 @@ describe('useAssistant', () => {
     });
 
     expect(result.current.turns).toHaveLength(2);
-    expect(result.current.turns[1]!.text).toContain('Gates 1 to 6');
+    expect(result.current.turns[1]!.text).toContain('Gate 6');
   });
 
-  it('enters offline mode and serves offline response when api throws NETWORK error', async () => {
+  it('serves a guide and retries in the original language after a network error', async () => {
     vi.spyOn(api, 'fetchVenueData').mockRejectedValue(new Error('fail silently'));
     vi.spyOn(api, 'askAssistant').mockRejectedValue(new api.ApiError('NETWORK', 'Network failed'));
     const { result } = renderHook(() => useAssistant());
@@ -67,9 +67,17 @@ describe('useAssistant', () => {
       await result.current.ask('Where is the gate?');
     });
 
-    expect(result.current.isOffline).toBe(true);
-    expect(result.current.turns).toHaveLength(2);
-    expect(result.current.turns[1]!.text).toContain('Gates 1 to 6');
+    expect(result.current.isOffline).toBe(false);
+    vi.mocked(api.askAssistant).mockResolvedValue({ answer: 'OK', language: 'en', cached: false });
+    act(() => {
+      result.current.setLanguage('fr');
+    });
+    await act(async () => {
+      await result.current.retry?.();
+    });
+    expect(api.askAssistant).toHaveBeenLastCalledWith('Where is the gate?', 'en');
+    expect(result.current.turns).toHaveLength(4);
+    expect(result.current.turns[1]!.text).toContain('Gate 6');
   });
 
   it('pre-caches venue data on mount when online', async () => {
@@ -80,7 +88,7 @@ describe('useAssistant', () => {
 
     await waitFor(() => {
       expect(fetchSpy).toHaveBeenCalled();
-      expect(localStorage.getItem('arenaflow_venue_data_time')).not.toBeNull();
+      expect(localStorage.getItem('arenaflow_venue_data_v2')).not.toBeNull();
     });
   });
 

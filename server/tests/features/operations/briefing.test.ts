@@ -12,6 +12,9 @@ const { buildBriefingPrompt, clearBriefingCache, generateBriefing } =
   await import('../../../src/features/operations/briefing.js');
 
 const SNAPSHOT: OpsSnapshot = {
+  demo: true,
+  observedAt: null,
+  revision: 'one',
   zones: [
     {
       id: 'south',
@@ -88,4 +91,16 @@ describe('generateBriefing', () => {
     await generateBriefing();
     expect(generateTextMock).toHaveBeenCalledTimes(1);
   });
+});
+
+it('regenerates immediately when the snapshot revision changes', async () => {
+  clearBriefingCache();
+  getSnapshotMock
+    .mockResolvedValueOnce(SNAPSHOT)
+    .mockResolvedValueOnce({ ...SNAPSHOT, revision: 'changed' });
+  generateTextMock.mockResolvedValueOnce('before').mockResolvedValueOnce('after');
+  expect((await generateBriefing()).briefing).toEqual('before');
+  expect((await generateBriefing()).briefing).toEqual('after');
+  expect(buildBriefingPrompt(SNAPSHOT)).toContain('Gate 4');
+  expect(buildBriefingPrompt({ ...SNAPSHOT, demo: false })).not.toContain('Gate 4');
 });

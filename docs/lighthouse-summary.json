@@ -1,0 +1,85 @@
+{
+  "githubCommit": "1d43ef2302286ea5f75eaaa8366fd93dca1938b8",
+  "routes": [
+    {
+      "requestedUrl": "http://localhost:8114/",
+      "fetchTime": "2026-12-21T15:57:11.095Z",
+      "lighthouseVersion": "13.9.1",
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.8127.0 Safari/537.36",
+      "formFactor": "mobile",
+      "throttlingMethod": "simulate",
+      "scores": {
+        "performance": 1,
+        "accessibility": 1,
+        "best-practices": 1,
+        "seo": 1
+      },
+      "metrics": {
+        "first-contentful-paint": 775.5820000000001,
+        "largest-contentful-paint": 775.5820000000001,
+        "total-blocking-time": 5.5,
+        "cumulative-layout-shift": 0
+      }
+    },
+    {
+      "requestedUrl": "http://localhost:8114/assistant",
+      "fetchTime": "2026-12-21T15:57:19.253Z",
+      "lighthouseVersion": "13.9.1",
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.8127.0 Safari/537.36",
+      "formFactor": "mobile",
+      "throttlingMethod": "simulate",
+      "scores": {
+        "performance": 1,
+        "accessibility": 1,
+        "best-practices": 1,
+        "seo": 1
+      },
+      "metrics": {
+        "first-contentful-paint": 769.675,
+        "largest-contentful-paint": 769.675,
+        "total-blocking-time": 11.5,
+        "cumulative-layout-shift": 0
+      }
+    },
+    {
+      "requestedUrl": "http://localhost:8114/operations",
+      "fetchTime": "2026-12-21T15:57:27.596Z",
+      "lighthouseVersion": "13.9.1",
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.8127.0 Safari/537.36",
+      "formFactor": "mobile",
+      "throttlingMethod": "simulate",
+      "scores": {
+        "performance": 0.93,
+        "accessibility": 1,
+        "best-practices": 1,
+        "seo": 1
+      },
+      "metrics": {
+        "first-contentful-paint": 826.0535,
+        "largest-contentful-paint": 826.0535,
+        "total-blocking-time": 16.5,
+        "cumulative-layout-shift": 0.1654496337104366
+      }
+    },
+    {
+      "requestedUrl": "http://localhost:8114/accessibility",
+      "fetchTime": "2026-12-21T15:57:36.517Z",
+      "lighthouseVersion": "13.9.1",
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.8127.0 Safari/537.36",
+      "formFactor": "mobile",
+      "throttlingMethod": "simulate",
+      "scores": {
+        "performance": 0.99,
+        "accessibility": 1,
+        "best-practices": 1,
+        "seo": 1
+      },
+      "metrics": {
+        "first-contentful-paint": 791.3340000000001,
+        "largest-contentful-paint": 791.3340000000001,
+        "total-blocking-time": 94,
+        "cumulative-layout-shift": 0
+      }
+    }
+  ]
+}

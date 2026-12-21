@@ -1,81 +1,83 @@
-// Operations repository: reads the live operational picture from Firestore
-// and advances the simulated crowd-telemetry feed. The simulator stands in
-// for real gate/turnstile sensors — swapping it for a sensor ingest keeps
-// every read path unchanged (see docs/decisions.md). Pure density logic
-// lives in crowd.ts.
-import { FieldValue } from '@google-cloud/firestore';
-
+import { createHash } from 'node:crypto';
+import { TELEMETRY_TICK_MS } from '../../config/constants.js';
+import { env } from '../../config/env.js';
+import { AppError } from '../../lib/app-error.js';
 import { COLLECTIONS, getFirestore, SUSTAINABILITY_DOC_ID } from '../../lib/firestore.js';
-import { logger } from '../../lib/logger.js';
 import { nextOccupancy, toZoneOccupancy } from './crowd.js';
 import { BASELINE_INCIDENTS, BASELINE_SUSTAINABILITY, BASELINE_ZONES } from './seed-data.js';
 import type { Incident, OpsSnapshot, SustainabilityMetrics, ZoneRecord } from './types.js';
 
-/** Seeds baseline zones, incidents and sustainability if the DB is empty. */
+// Only fill gaps in the dedicated sample namespace. Never write to the staff feed.
 export async function ensureSeeded(): Promise<void> {
+  if (env.STAFF_TOKEN) return;
   const db = getFirestore();
-  const existing = await db.collection(COLLECTIONS.zones).limit(1).get();
-  if (!existing.empty) {
-    return;
-  }
   const batch = db.batch();
-  for (const zone of BASELINE_ZONES) {
-    batch.set(db.collection(COLLECTIONS.zones).doc(zone.id), zone);
-  }
-  for (const incident of BASELINE_INCIDENTS) {
-    batch.set(db.collection(COLLECTIONS.incidents).doc(incident.id), incident);
-  }
-  batch.set(
-    db.collection(COLLECTIONS.sustainability).doc(SUSTAINABILITY_DOC_ID),
-    BASELINE_SUSTAINABILITY,
+  const seeds = [
+    ...BASELINE_ZONES.map((row) => ({ collection: COLLECTIONS.zones, id: row.id, row })),
+    ...BASELINE_INCIDENTS.map((row) => ({ collection: COLLECTIONS.incidents, id: row.id, row })),
+    {
+      collection: COLLECTIONS.sustainability,
+      id: SUSTAINABILITY_DOC_ID,
+      row: BASELINE_SUSTAINABILITY,
+    },
+  ];
+  await Promise.all(
+    seeds.map(async ({ collection, id, row }) => {
+      const ref = db.collection(collection).doc(id);
+      if (!(await ref.get()).exists) batch.set(ref, row);
+    }),
   );
   await batch.commit();
-  logger.info('Seeded baseline operations data into Firestore');
 }
 
-/** Reads the current operational snapshot from Firestore. */
+// A time bucket gives all replicas the same simulation without background writes.
+export function projectDemo(
+  zones: ZoneRecord[],
+  metrics: SustainabilityMetrics,
+  minute: number,
+): void {
+  for (const zone of zones) {
+    const phase = Array.from(zone.id).reduce((sum, c) => sum + c.charCodeAt(0), 0);
+    zone.occupancy = nextOccupancy(zone, () => (1 + Math.sin(minute / 3 + phase)) / 2);
+  }
+  metrics.waterRefillCount += (minute % 1440) * 12;
+}
+
 export async function getSnapshot(): Promise<OpsSnapshot> {
   const db = getFirestore();
-  const [zonesSnap, incidentsSnap, sustainabilitySnap] = await Promise.all([
+  const [zoneDocs, incidentDocs, metricsDoc] = await Promise.all([
     db.collection(COLLECTIONS.zones).get(),
     db.collection(COLLECTIONS.incidents).get(),
     db.collection(COLLECTIONS.sustainability).doc(SUSTAINABILITY_DOC_ID).get(),
   ]);
-
-  const zones = zonesSnap.docs
-    .map((doc) => toZoneOccupancy(doc.data() as ZoneRecord))
-    .sort((a, b) => b.densityPct - a.densityPct);
-  const incidents = (incidentsSnap.docs.map((doc) => doc.data()) as Incident[]).sort((a, b) =>
-    b.reportedAt.localeCompare(a.reportedAt),
-  );
-  const sustainability =
-    (sustainabilitySnap.data() as SustainabilityMetrics | undefined) ?? BASELINE_SUSTAINABILITY;
-
-  return { zones, incidents, sustainability, generatedAt: new Date().toISOString() };
-}
-
-/**
- * Advances the simulated telemetry feed one tick: nudges every zone's
- * occupancy and grows the water-refill sustainability counter.
- *
- * @param random - Injectable source of randomness for deterministic tests.
- */
-export async function advanceTelemetry(random: () => number = Math.random): Promise<void> {
-  const db = getFirestore();
-  const zonesSnap = await db.collection(COLLECTIONS.zones).get();
-  if (zonesSnap.empty) {
-    return;
+  if (zoneDocs.empty || !metricsDoc.exists) {
+    throw new AppError(
+      503,
+      'INCOMPLETE_SNAPSHOT',
+      'Zone or sustainability measurements are unavailable.',
+    );
   }
-  const batch = db.batch();
-  for (const doc of zonesSnap.docs) {
-    const zone = doc.data() as ZoneRecord;
-    batch.update(doc.ref, { occupancy: nextOccupancy(zone, random) });
-  }
-  const refillGrowth = Math.round(random() * 40);
-  batch.set(
-    db.collection(COLLECTIONS.sustainability).doc(SUSTAINABILITY_DOC_ID),
-    { waterRefillCount: FieldValue.increment(refillGrowth) },
-    { merge: true },
-  );
-  await batch.commit();
+  const raw = zoneDocs.docs.map((doc) => ({ ...doc.data() }) as ZoneRecord);
+  const incidents = incidentDocs.docs
+    .map((doc) => doc.data() as Incident)
+    .sort((a, b) => b.reportedAt.localeCompare(a.reportedAt));
+  const sustainability = { ...metricsDoc.data() } as SustainabilityMetrics;
+  const now = Date.now();
+  const minute = Math.floor(now / TELEMETRY_TICK_MS);
+  const simulate = env.TELEMETRY_SIM_ENABLED && !env.STAFF_TOKEN;
+  if (simulate) projectDemo(raw, sustainability, minute);
+  const zones = raw.map(toZoneOccupancy).sort((a, b) => b.densityPct - a.densityPct);
+  const observedAt = simulate ? new Date(minute * TELEMETRY_TICK_MS).toISOString() : null;
+  const revision = createHash('sha256')
+    .update(JSON.stringify({ zones, incidents, sustainability }))
+    .digest('hex');
+  return {
+    zones,
+    incidents,
+    sustainability,
+    revision,
+    observedAt,
+    generatedAt: new Date(now).toISOString(),
+    demo: !env.STAFF_TOKEN,
+  };
 }

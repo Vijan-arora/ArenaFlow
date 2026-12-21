@@ -22,7 +22,8 @@ interface UseAssistantResult {
   isLoading: boolean;
   error: string | null;
   setLanguage: (language: SupportedLanguage) => void;
-  ask: (question: string) => Promise<void>;
+  ask: (question: string, lang?: SupportedLanguage) => Promise<void>;
+  retry: (() => Promise<void>) | null;
   isOffline: boolean;
   lastKnownTime: string | null;
 }
@@ -37,56 +38,43 @@ export function useAssistant(): UseAssistantResult {
   const [language, setLanguage] = useState<SupportedLanguage>('en');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [isOffline, setIsOffline] = useOnlineStatus();
+  const isOffline = useOnlineStatus();
+  const [failed, setFailed] = useState<{ text: string; lang: SupportedLanguage } | null>(null);
   const lastKnownTime = useCachedVenueTime(isOffline);
 
   const ask = useCallback(
-    async (question: string): Promise<void> => {
+    async (question: string, lang = language): Promise<void> => {
       const trimmed = question.trim();
       if (trimmed === '' || isLoading) {
         return;
       }
       setError(null);
+      setFailed(null);
       setIsLoading(true);
-      setTurns((prev) => [...prev, { id: makeId(), role: 'fan', text: trimmed, lang: language }]);
+      setTurns((prev) => [...prev, { id: makeId(), role: 'fan', text: trimmed, lang }]);
 
-      if (isOffline) {
-        await new Promise((r) => setTimeout(r, 300));
-        const offlineText = getOfflineAssistantResponse(trimmed, language);
-        setTurns((prev) => [
-          ...prev,
-          { id: makeId(), role: 'assistant', text: offlineText, lang: language },
-        ]);
-        setIsLoading(false);
-        return;
-      }
-
+      const local = (): void => {
+        const text = getOfflineAssistantResponse(trimmed, lang);
+        setTurns((prev) => [...prev, { id: makeId(), role: 'assistant', text, lang }]);
+      };
       try {
-        const assistantAnswer = await askAssistant(trimmed, language);
+        if (isOffline) {
+          local();
+          return;
+        }
+        const reply = await askAssistant(trimmed, lang);
         setTurns((prev) => [
           ...prev,
-          {
-            id: makeId(),
-            role: 'assistant',
-            text: assistantAnswer.answer,
-            lang: assistantAnswer.language,
-          },
+          { id: makeId(), role: 'assistant', text: reply.answer, lang: reply.language },
         ]);
       } catch (caught) {
-        if (caught instanceof ApiError && caught.code === 'NETWORK') {
-          setIsOffline(true);
-          const offlineText = getOfflineAssistantResponse(trimmed, language);
-          setTurns((prev) => [
-            ...prev,
-            { id: makeId(), role: 'assistant', text: offlineText, lang: language },
-          ]);
-        } else {
-          const message =
-            caught instanceof ApiError
-              ? caught.message
-              : 'The assistant is unavailable right now. Please try again.';
-          setError(message);
-        }
+        setFailed({ text: trimmed, lang });
+        setError(
+          caught instanceof ApiError
+            ? caught.message
+            : 'The assistant is unavailable right now. Please try again.',
+        );
+        local();
       } finally {
         setIsLoading(false);
       }
@@ -94,5 +82,15 @@ export function useAssistant(): UseAssistantResult {
     [language, isLoading, isOffline],
   );
 
-  return { turns, language, isLoading, error, setLanguage, ask, isOffline, lastKnownTime };
+  return {
+    retry: failed ? () => ask(failed.text, failed.lang) : null,
+    turns,
+    language,
+    isLoading,
+    error,
+    setLanguage,
+    ask,
+    isOffline,
+    lastKnownTime,
+  };
 }

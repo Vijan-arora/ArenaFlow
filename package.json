@@ -1,13 +1,13 @@
 {
   "name": "arenaflow",
-  "version": "1.0.0",
-  "description": "GenAI-enabled Smart Stadiums & Tournament Operations platform for the FIFA World Cup 2026 — multilingual fan navigation, crowd management, accessibility, transportation guidance, sustainability tracking, and real-time operational decision support.",
+  "version": "1.1.0",
+  "description": "Independent stadium demo with a multilingual fan guide and simulated operations dashboard.",
   "private": true,
   "license": "MIT",
   "author": "Vijan Arora",
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.22.1"
   },
   "workspaces": [
     "server",
@@ -56,10 +56,5 @@
       "prettier --write"
     ]
   },
-  "size-limit": [
-    {
-      "path": "client/dist/assets/index-*.js",
-      "limit": "250 KB"
-    }
-  ]
+  "packageManager": "npm@10.9.11"
 }

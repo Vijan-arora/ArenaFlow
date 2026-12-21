@@ -35,7 +35,7 @@ describe('App routing', () => {
     expect(screen.getByRole('main')).toBeInTheDocument();
   });
 
-  it('lazy-loads the assistant route on navigation', async () => {
+  it('loads the assistant route on navigation', async () => {
     vi.spyOn(api, 'askAssistant').mockResolvedValue({ answer: 'x', language: 'en', cached: false });
     const user = userEvent.setup();
     renderAt('/');
@@ -47,8 +47,11 @@ describe('App routing', () => {
     ).toBeInTheDocument();
   });
 
-  it('lazy-loads the operations route on navigation', async () => {
+  it('loads the operations route on navigation', async () => {
     vi.spyOn(api, 'fetchSnapshot').mockResolvedValue({
+      demo: true,
+      observedAt: null,
+      revision: 'one',
       zones: [],
       incidents: [],
       sustainability: { wasteDivertedPct: 1, energyKwh: 2, waterRefillCount: 3, co2SavedKg: 4 },
@@ -70,4 +73,13 @@ describe('App routing', () => {
       screen.getByRole('heading', { name: /Smart Stadiums & Tournament Operations/i }),
     ).toBeInTheDocument();
   });
+});
+
+it('provides one main landmark and a real feedback link', () => {
+  renderAt('/accessibility');
+  expect(screen.getAllByRole('main')).toHaveLength(1);
+  expect(screen.getByText('Open a GitHub issue')).toHaveAttribute(
+    'href',
+    'https://github.com/Vijan-arora/ArenaFlow/issues/new',
+  );
 });

@@ -34,7 +34,7 @@ describe('nextOccupancy', () => {
   it('moves occupancy by exactly the configured step based on random feedback', () => {
     // random() = 1 => stepPct = (1 * 2 - 1) * 6 = 6. proposed = 5000 + 6% of 10000 = 5600
     expect(nextOccupancy(zone, () => 1)).toBe(5600);
-    
+
     // random() = 0 => stepPct = (0 * 2 - 1) * 6 = -6. proposed = 5000 - 6% of 10000 = 4400
     expect(nextOccupancy(zone, () => 0)).toBe(4400);
 

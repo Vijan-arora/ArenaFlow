@@ -11,12 +11,12 @@ test.describe('Operations Command Center', () => {
     await expect(page.locator('h2:has-text("Zone crowd density")')).toBeVisible();
 
     const results = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa'])
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
       .analyze();
     expect(results.violations).toEqual([]);
   });
 
-  test('should load live operational metrics and generate AI briefing', async ({ page }) => {
+  test('shows a local snapshot summary when the provider is disabled', async ({ page }) => {
     // Assert crowd density and incidents containers are loaded
     await expect(page.locator('h2:has-text("Zone crowd density")')).toBeVisible();
     await expect(page.locator('h2:has-text("Incidents")')).toBeVisible();
@@ -33,6 +33,7 @@ test.describe('Operations Command Center', () => {
     // Check loading indicator shows up or briefing displays
     const briefingText = page.locator('.briefing');
     await expect(briefingText).toBeVisible({ timeout: 10000 });
-    await expect(briefingText).not.toBeEmpty();
+    await expect(briefingText).toContainText('Local summary');
+    await expect(briefingText).toContainText('South Concourse 88%');
   });
 });

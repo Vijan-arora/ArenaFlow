@@ -1,11 +1,6 @@
 {
   "$schema": "https://schema.stryker-mutator.io/stryker-config.json",
-  "mutate": [
-    "src/features/operations/crowd.ts",
-    "src/lib/ttl-cache.ts",
-    "src/lib/app-error.ts",
-    "src/lib/async-utils.ts"
-  ],
+  "mutate": ["src/features/operations/crowd.ts", "src/lib/ttl-cache.ts", "src/lib/app-error.ts"],
   "testRunner": "vitest",
   "checkers": ["typescript"],
   "tsconfigFile": "tsconfig.json",

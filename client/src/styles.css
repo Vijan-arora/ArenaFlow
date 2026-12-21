@@ -142,7 +142,10 @@ a {
   border-radius: var(--radius);
   padding: var(--space-3);
   box-shadow: 0 4px 30px rgba(0, 0, 0, 0.4);
-  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  transition:
+    transform 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
 .card:hover {
@@ -275,7 +278,10 @@ a {
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
   padding: var(--space-2);
-  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  transition:
+    transform 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
 .density-card:hover {
@@ -380,7 +386,10 @@ a {
   background: var(--color-surface-raised);
   border-radius: var(--radius);
   border: 1px solid var(--color-border);
-  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  transition:
+    transform 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
 .incident:hover {
@@ -522,4 +531,13 @@ a {
 }
 .offline-banner__text {
   color: #f59e0b;
+}
+
+.chat-message__body,
+.briefing,
+.incident__summary {
+  overflow-wrap: anywhere;
+}
+.card {
+  min-width: 0;
 }

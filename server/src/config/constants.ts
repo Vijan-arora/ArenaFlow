@@ -1,11 +1,14 @@
+import { createRequire } from 'node:module';
 // Application-wide constants. Every tunable number lives here so behaviour
 // is auditable in one place.
 
 /** Fallback HTTP port when the hosting platform does not inject one via PORT. */
 export const DEFAULT_PORT = 8080;
 
-/** Reported by GET /api/health so a deploy can be matched to a commit. */
-export const APP_VERSION = '1.0.0';
+/** Reported by GET /api/health from the server package. */
+export const APP_VERSION = (
+  createRequire(import.meta.url)('../../package.json') as { version: string }
+).version;
 
 /** Maximum accepted JSON request body. */
 export const JSON_BODY_LIMIT = '100kb';
@@ -23,19 +26,12 @@ export const BRIEFING_CACHE_TTL_MS = 60_000;
 export const CACHE_MAX_ENTRIES = 500;
 
 /** Hard timeout for a single Gemini call. */
-export const GEMINI_TIMEOUT_MS = 30_000;
+export const GEMINI_TIMEOUT_MS = 12_000;
 
 /** Output budget for Gemini responses (answers and briefings are short). */
 export const GEMINI_MAX_OUTPUT_TOKENS = 1024;
 
-/**
- * Thinking-token budget. Zero disables Gemini 2.5's internal reasoning, which
- * these well-structured prompts do not need — it removes latency and prevents
- * thinking from consuming the whole output budget and returning empty text.
- */
-export const GEMINI_THINKING_BUDGET = 0;
-
-/** Interval between simulated crowd-telemetry updates written to Firestore. */
+/** Simulation time bucket. */
 export const TELEMETRY_TICK_MS = 60_000;
 
 /** Bounds of the simulated zone occupancy random walk, as a percentage. */

@@ -77,7 +77,7 @@ export const FACILITIES: Facility[] = [
     id: 'prayer-room',
     name: 'Multi-Faith Prayer Room',
     category: 'prayer',
-    location: 'Level 2, North Stand near section 205',
+    location: 'Level 2, East Stand near section 205',
     accessible: true,
     details:
       'Open from gates-open to one hour after the final whistle; ablution facilities adjacent.',

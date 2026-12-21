@@ -39,6 +39,9 @@ export interface SustainabilityMetrics {
 
 /** The full operational picture at one moment in time. */
 export interface OpsSnapshot {
+  demo: boolean;
+  observedAt: string | null;
+  revision: string;
   zones: ZoneOccupancy[];
   incidents: Incident[];
   sustainability: SustainabilityMetrics;
@@ -47,6 +50,8 @@ export interface OpsSnapshot {
 
 /** An AI-generated operations briefing. */
 export interface OpsBriefing {
+  revision: string;
+  snapshotAt: string;
   briefing: string;
   generatedAt: string;
 }

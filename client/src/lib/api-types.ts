@@ -45,6 +45,9 @@ export interface SustainabilityMetrics {
 
 /** Full operations snapshot from GET /api/operations/snapshot. */
 export interface OpsSnapshot {
+  demo: boolean;
+  observedAt: string | null;
+  revision: string;
   zones: ZoneOccupancy[];
   incidents: Incident[];
   sustainability: SustainabilityMetrics;
@@ -53,6 +56,8 @@ export interface OpsSnapshot {
 
 /** AI operations briefing from POST /api/operations/briefing. */
 export interface OpsBriefing {
+  revision: string;
+  snapshotAt: string;
   briefing: string;
   generatedAt: string;
 }

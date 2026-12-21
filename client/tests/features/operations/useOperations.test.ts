@@ -6,10 +6,13 @@ import { useOperations } from '../../../src/features/operations/useOperations.js
 import type { OpsBriefing, OpsSnapshot } from '../../../src/lib/api-types.js';
 
 const SNAPSHOT: OpsSnapshot = {
-  zones: [],
+  demo: true,
+  observedAt: null,
+  revision: 'one',
+  zones: [{ id: 'a', name: 'A', capacity: 100, occupancy: 65, densityPct: 65, status: 'busy' }],
   incidents: [],
   sustainability: { wasteDivertedPct: 60, energyKwh: 1, waterRefillCount: 2, co2SavedKg: 3 },
-  generatedAt: '2026-07-06T17:00:00.000Z',
+  generatedAt: new Date().toISOString(),
 };
 
 beforeEach(() => {
@@ -64,14 +67,19 @@ describe('useOperations', () => {
     });
 
     await act(async () => {
-      resolveBriefing({ briefing: 'DONE', generatedAt: '2026-07-12' });
+      resolveBriefing({
+        revision: 'one',
+        snapshotAt: '2026-07-06T17:10:00Z',
+        briefing: 'DONE',
+        generatedAt: '2026-07-12',
+      });
       await briefingPromise;
     });
 
     expect(requestBriefingSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('updates online/offline state via window events', () => {
+  it('updates online/offline state via window events', async () => {
     vi.spyOn(api, 'fetchSnapshot').mockResolvedValue(SNAPSHOT);
     const { result } = renderHook(() => useOperations());
 
@@ -80,8 +88,9 @@ describe('useOperations', () => {
     });
     expect(result.current.isOffline).toBe(true);
 
-    act(() => {
+    await act(async () => {
       window.dispatchEvent(new Event('online'));
+      await Promise.resolve();
     });
     expect(result.current.isOffline).toBe(false);
   });
@@ -97,13 +106,13 @@ describe('useOperations', () => {
     });
   });
 
-  it('falls back to cache and sets offline if fetchSnapshot fails', async () => {
+  it('falls back to cache without losing connectivity if fetchSnapshot fails', async () => {
     localStorage.setItem('arenaflow_ops_snapshot', JSON.stringify(SNAPSHOT));
     vi.spyOn(api, 'fetchSnapshot').mockRejectedValue(new Error('API Down'));
 
     const { result } = renderHook(() => useOperations());
     await waitFor(() => {
-      expect(result.current.isOffline).toBe(true);
+      expect(result.current.isOffline).toBe(false);
       expect(result.current.snapshot).toEqual(SNAPSHOT);
     });
   });
@@ -123,7 +132,7 @@ describe('useOperations', () => {
     expect(result.current.briefingError).toBe('Unable to generate a briefing while offline.');
   });
 
-  it('goes offline if requestBriefing throws a NETWORK ApiError', async () => {
+  it('stays online if requestBriefing throws a NETWORK ApiError', async () => {
     vi.spyOn(api, 'fetchSnapshot').mockResolvedValue(SNAPSHOT);
     vi.spyOn(api, 'requestBriefing').mockRejectedValue(new api.ApiError('NETWORK', 'No net'));
 
@@ -136,7 +145,7 @@ describe('useOperations', () => {
       await result.current.generateBriefing();
     });
 
-    expect(result.current.isOffline).toBe(true);
+    expect(result.current.isOffline).toBe(false);
   });
 
   it('refetches automatically on interval when online', async () => {
@@ -151,4 +160,29 @@ describe('useOperations', () => {
     expect(fetchSpy).toHaveBeenCalledTimes(2);
     vi.useRealTimers();
   });
+});
+
+it('recovers after a transient failure even with a cached snapshot', async () => {
+  vi.useFakeTimers();
+  try {
+    localStorage.setItem('arenaflow_ops_snapshot', JSON.stringify(SNAPSHOT));
+    const fetch = vi
+      .spyOn(api, 'fetchSnapshot')
+      .mockRejectedValueOnce(new Error('down'))
+      .mockResolvedValue({ ...SNAPSHOT, revision: 'two' });
+    const { result } = renderHook(() => useOperations());
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    expect(result.current.snapshotError).toBeTruthy();
+    expect(result.current.isOffline).toBe(false);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(result.current.snapshot?.revision).toBe('two');
+    expect(result.current.snapshotError).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
 });
