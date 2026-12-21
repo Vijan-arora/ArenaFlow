@@ -1,4 +1,6 @@
 import { z } from 'zod';
+// The browser enforces a CSP without dynamic code evaluation.
+z.config({ jitless: true });
 
 const text = z.string().trim().min(1);
 const count = z.number().int().nonnegative();

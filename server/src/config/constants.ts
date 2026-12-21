@@ -31,7 +31,7 @@ export const GEMINI_TIMEOUT_MS = 12_000;
 /** Output budget for Gemini responses (answers and briefings are short). */
 export const GEMINI_MAX_OUTPUT_TOKENS = 1024;
 
-/** Interval between simulated crowd-telemetry updates written to Firestore. */
+/** Simulation time bucket. */
 export const TELEMETRY_TICK_MS = 60_000;
 
 /** Bounds of the simulated zone occupancy random walk, as a percentage. */

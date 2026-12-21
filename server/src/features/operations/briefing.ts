@@ -20,8 +20,9 @@ function describeSnapshot(snapshot: OpsSnapshot): string {
   );
   const s = snapshot.sustainability;
   return [
-    'DEMO GATE MAP:',
-    ...VENUE.gates.map((g) => g.name + ' serves ' + g.serves),
+    ...(snapshot.demo
+      ? ['DEMO GATE MAP:', ...VENUE.gates.map((g) => g.name + ' serves ' + g.serves)]
+      : ['No gate map supplied. Do not recommend any gate changes.']),
     'ZONE DENSITY:',
     ...zoneLines,
     'INCIDENTS:',

@@ -102,4 +102,5 @@ it('regenerates immediately when the snapshot revision changes', async () => {
   expect((await generateBriefing()).briefing).toEqual('before');
   expect((await generateBriefing()).briefing).toEqual('after');
   expect(buildBriefingPrompt(SNAPSHOT)).toContain('Gate 4');
+  expect(buildBriefingPrompt({ ...SNAPSHOT, demo: false })).not.toContain('Gate 4');
 });

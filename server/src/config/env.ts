@@ -14,7 +14,12 @@ const envSchema = z
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
     PORT: z.coerce.number().int().positive().default(DEFAULT_PORT),
     GEMINI_API_KEY: z.string().trim().default(''),
-    GEMINI_MODEL: z.string().min(1).default('gemini-3.5-flash-lite'),
+    GEMINI_MODEL: z
+      .string()
+      .trim()
+      .min(1)
+      .default('gemini-3.5-flash-lite')
+      .transform((model) => (model === 'gemini-2.5-flash' ? 'gemini-3.5-flash-lite' : model)),
     STAFF_TOKEN: z.string().trim().min(32).optional(),
     GOOGLE_CLOUD_PROJECT: z.string().optional(),
     ALLOWED_ORIGINS: z.string().default(''),

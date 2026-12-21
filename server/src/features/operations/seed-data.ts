@@ -1,5 +1,5 @@
 // Baseline operational state written to Firestore on first start, so a fresh
-// deployment has a live dashboard without a manual seeding step.
+// deployment has a sample dashboard without a manual seeding step.
 import type { Incident, SustainabilityMetrics, ZoneRecord } from './types.js';
 
 /** Initial occupancy state for every monitored stadium zone. */

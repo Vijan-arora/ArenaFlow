@@ -34,3 +34,8 @@ describe('loadEnv', () => {
     expect(() => loadEnv({ ...VALID_ENV, LOG_LEVEL: 'verbose' })).toThrowError(/LOG_LEVEL/);
   });
 });
+
+it('normalizes the retired Flash alias and preserves explicit model choices', () => {
+  expect(loadEnv({ GEMINI_MODEL: 'gemini-2.5-flash' }).GEMINI_MODEL).toBe('gemini-3.5-flash-lite');
+  expect(loadEnv({ GEMINI_MODEL: 'custom' }).GEMINI_MODEL).toBe('custom');
+});
