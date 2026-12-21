@@ -1,3 +1,4 @@
+import { quickQuestions } from '../../lib/quick-questions.js';
 // Static UI content for the fan assistant: supported languages and the
 // quick-action prompts shown as chips.
 import type { SupportedLanguage } from '../../lib/api-types.js';
@@ -17,11 +18,4 @@ export const LANGUAGE_OPTIONS: LanguageOption[] = [
   { code: 'ar', label: 'العربية' },
 ];
 
-/** One-tap questions covering navigation, accessibility and transport. */
-export const QUICK_ACTIONS: string[] = [
-  'Which gate should I use for section 150?',
-  'What is the step-free route to accessible seating?',
-  'Where is the nearest prayer room?',
-  'How do I get to the metro after the match?',
-  'Where can I refill a water bottle?',
-];
+export const QUICK_ACTIONS = Array.from(quickQuestions.keys());

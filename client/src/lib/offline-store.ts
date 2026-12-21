@@ -1,3 +1,4 @@
+import { quickQuestions } from './quick-questions.js';
 import { snapshotSchema, venueSchema } from './schemas.js';
 import type { OpsSnapshot, SupportedLanguage, VenueProfile } from './api-types.js';
 
@@ -226,7 +227,10 @@ export function getOpsSnapshot(): OpsSnapshot | null {
     const raw = localStorage.getItem(STORAGE_KEYS.snapshot);
     if (!raw) return null;
     const data = snapshotSchema.safeParse(JSON.parse(raw)).data;
-    if (data?.demo && Date.now() - Date.parse(data.generatedAt) < 86400000) return data;
+    if (data?.demo) {
+      const age = Date.now() - Date.parse(data.generatedAt);
+      if (age >= 0 && age < 86400000) return data;
+    }
     localStorage.removeItem(STORAGE_KEYS.snapshot);
   } catch {
     /* Ignore malformed or unavailable storage. */
@@ -260,14 +264,23 @@ const intents = [
 export function getOfflineAssistantResponse(question: string, language: SupportedLanguage): string {
   const venue = getVenueData();
   const [guide, stepFree, gateLabel, help, sectionLabel] = labels[language];
-  const q = question.toLowerCase();
-  const section = /(?:section|sección|seção|قسم)\s*(\d+)/.exec(q)?.[1];
-  const intent = intents.find(([, pattern]) => pattern.test(q))?.[0];
+  const quick = quickQuestions.get(question);
+  const q = question.toLowerCase().replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 1632));
+  const section =
+    quick === 'section-150' ? '150' : /(?:section|sección|seção|قسم)\s*(\d+)/.exec(q)?.[1];
+  const intent = quick ?? intents.find(([, pattern]) => pattern.test(q))?.[0];
   const accessible = venue.gates
     .filter((g) => g.accessible)
     .map((g) => g.id.replace('gate-', ''))
     .join(', ');
-  const fallback = guide + ' · ' + help;
+  const missing = {
+    en: 'No verified route in this sample. Check with',
+    es: 'No hay una ruta verificada en este ejemplo. Consulta con',
+    fr: 'Aucun itinéraire vérifié dans cet exemple. Contactez',
+    pt: 'Nenhuma rota verificada neste exemplo. Consulte',
+    ar: 'لا يوجد مسار مؤكد في هذا المثال. تواصل مع',
+  };
+  const fallback = guide + ' · ' + missing[language] + ' ' + help + '.';
   if (section) {
     const gate = venue.gates.find((g) => {
       const range = /(\d+)[–-](\d+)/.exec(g.serves);

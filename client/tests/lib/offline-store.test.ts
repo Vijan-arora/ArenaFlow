@@ -75,6 +75,7 @@ describe('offline data', () => {
     expect(answer('¿Qué puerta para la sección 150?', 'es')).toContain('Puerta 4');
     expect(answer('Où est la salle de prière ?', 'fr')).toContain('205');
     expect(answer('Onde fica o metrô?', 'pt')).toContain('Tren Ligero');
+    expect(answer('أي بوابة للقسم ١٥٠؟', 'ar')).toContain('بوابة 4');
     expect(answer('أين الماء؟', 'ar')).toContain('Refill');
     const venue = structuredClone(getVenueData());
     venue.facilities = venue.facilities.filter((f) => f.id !== 'sensory-room');
