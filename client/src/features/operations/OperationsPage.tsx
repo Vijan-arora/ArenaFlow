@@ -48,9 +48,9 @@ function Dashboard({ state }: { state: Operations }): React.JSX.Element | null {
 
 export function OperationsPage(): React.JSX.Element {
   const state = useOperations();
-  const { snapshot, snapshotError, isOffline, needsToken, authorize } = state;
+  const { snapshot, needsToken, authorize } = state;
   const staff = needsToken || snapshot?.demo === false;
-  const loading = !isOffline && !snapshot && !snapshotError;
+
   return (
     <section aria-labelledby="operations-heading" className="stack">
       <div>
@@ -62,17 +62,7 @@ export function OperationsPage(): React.JSX.Element {
         </p>
       </div>
       {needsToken && <StaffAccess authorize={authorize} />}
-      {isOffline && <OfflineBanner lastKnownTime={state.lastKnownTime} />}
-      {snapshotError && <ErrorMessage message={snapshotError} />}
-      {isOffline && !snapshot && <p>No saved snapshot. Reconnect to load the dashboard.</p>}
-      {loading && <LoadingState label="Loading operations data…" />}
-      {!isOffline && !needsToken && (
-        <div>
-          <button type="button" className="button" onClick={state.refresh}>
-            Refresh dashboard
-          </button>
-        </div>
-      )}
+      <RefreshState state={state} />
       <Dashboard state={state} />
     </section>
   );
@@ -102,5 +92,26 @@ function StaffAccess({ authorize }: { authorize: Operations['authorize'] }): Rea
         Unlock dashboard
       </button>
     </form>
+  );
+}
+
+function RefreshState({ state }: { state: Operations }): React.JSX.Element {
+  const { isOffline, snapshot, snapshotError, needsToken } = state;
+  const loading = !isOffline && !snapshot && !snapshotError;
+  return (
+    <>
+      {' '}
+      {isOffline && <OfflineBanner lastKnownTime={state.lastKnownTime} />}
+      {snapshotError && <ErrorMessage message={snapshotError} />}
+      {isOffline && !snapshot && <p>No saved snapshot. Reconnect to load the dashboard.</p>}
+      {loading && <LoadingState label="Loading operations data…" />}
+      {!isOffline && !needsToken && (
+        <div>
+          <button type="button" className="button" onClick={state.refresh}>
+            Refresh dashboard
+          </button>
+        </div>
+      )}
+    </>
   );
 }

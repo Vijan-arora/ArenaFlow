@@ -3,7 +3,7 @@ import { z } from 'zod';
 const text = z.string().trim().min(1);
 const count = z.number().int().nonnegative();
 const pct = z.number().min(0).max(100);
-const date = z.string().datetime({ offset: true });
+const date = z.iso.datetime({ offset: true });
 const named = { id: text, name: text };
 const accessible = { ...named, accessible: z.boolean() };
 const language = z.enum(['en', 'es', 'fr', 'pt', 'ar']);

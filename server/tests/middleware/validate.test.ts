@@ -74,13 +74,12 @@ describe('validate middleware', () => {
 
       const customSchema = {
         safeParse: () => ({ success: false, error: zodError }),
-      } as unknown as z.ZodTypeAny;
+      } as unknown as z.ZodType;
 
       validateBody(customSchema)(req, res, next);
       expect(next).toHaveBeenCalledTimes(1);
       const err = next.mock.calls[0]![0];
       expect((err as AppError).message).toBe('Invalid request');
-
     });
   });
 });

@@ -18,3 +18,9 @@ createRoot(rootElement).render(
     </BrowserRouter>
   </StrictMode>,
 );
+
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  void navigator.serviceWorker.register('/sw.js').catch(() => {
+    /* The app still works in this tab. */
+  });
+}

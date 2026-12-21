@@ -90,6 +90,7 @@ describe('useOperations', () => {
 
     await act(async () => {
       window.dispatchEvent(new Event('online'));
+      await Promise.resolve();
     });
     expect(result.current.isOffline).toBe(false);
   });

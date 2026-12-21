@@ -39,7 +39,7 @@ function mountClient(app: express.Express): void {
       maxAge: IMMUTABLE_ASSET_MAX_AGE_MS,
       immutable: true,
       setHeaders: (res, filePath) => {
-        if (filePath.endsWith('.html')) {
+        if (filePath.endsWith('.html') || filePath.endsWith('sw.js')) {
           res.setHeader('Cache-Control', 'no-cache');
         }
       },
