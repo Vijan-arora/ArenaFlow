@@ -1,3 +1,5 @@
+import type { ZodType } from 'zod';
+import { answerSchema, briefingSchema, snapshotSchema, venueResponseSchema } from './schemas.js';
 // Typed fetch wrapper. Every network call goes through here so error
 // handling and JSON parsing are consistent across features.
 import type {
@@ -30,17 +32,28 @@ function isErrorBody(value: unknown): value is ApiErrorBody {
   return (
     typeof error === 'object' &&
     error !== null &&
+    'code' in error &&
+    typeof error.code === 'string' &&
     'message' in error &&
     typeof error.message === 'string'
   );
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function request<T>(
+  path: string,
+  schema: ZodType<T>,
+  init?: RequestInit,
+  token = '',
+): Promise<T> {
   let response: Response;
   try {
     response = await fetch(path, {
       ...init,
-      headers: { 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(28000),
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: 'Bearer ' + token } : {}),
+      },
     });
   } catch {
     throw new ApiError('NETWORK', GENERIC_ERROR);
@@ -53,7 +66,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       : { code: 'UNKNOWN', message: GENERIC_ERROR };
     throw new ApiError(code, message);
   }
-  return payload as T;
+  const parsed = schema.safeParse(payload);
+  if (!parsed.success)
+    throw new ApiError('INVALID_DATA', 'The server returned incomplete data. Please retry.');
+  return parsed.data;
 }
 
 /** Asks the fan assistant a grounded question in the given language. */
@@ -61,23 +77,28 @@ export function askAssistant(
   question: string,
   language: SupportedLanguage,
 ): Promise<AssistantAnswer> {
-  return request<AssistantAnswer>('/api/assistant/ask', {
+  return request<AssistantAnswer>('/api/assistant/ask', answerSchema, {
     method: 'POST',
     body: JSON.stringify({ question, language }),
   });
 }
 
 /** Fetches the current operations snapshot. */
-export function fetchSnapshot(): Promise<OpsSnapshot> {
-  return request<OpsSnapshot>('/api/operations/snapshot');
+export function fetchSnapshot(token = ''): Promise<OpsSnapshot> {
+  return request<OpsSnapshot>('/api/operations/snapshot', snapshotSchema, {}, token);
 }
 
 /** Requests a freshly generated AI operations briefing. */
-export function requestBriefing(): Promise<OpsBriefing> {
-  return request<OpsBriefing>('/api/operations/briefing', { method: 'POST' });
+export function requestBriefing(token = ''): Promise<OpsBriefing> {
+  return request<OpsBriefing>(
+    '/api/operations/briefing',
+    briefingSchema,
+    { method: 'POST' },
+    token,
+  );
 }
 
 /** Fetches the complete venue profile. */
 export function fetchVenueData(): Promise<{ venue: VenueProfile }> {
-  return request<{ venue: VenueProfile }>('/api/stadium/venue');
+  return request<{ venue: VenueProfile }>('/api/stadium/venue', venueResponseSchema);
 }

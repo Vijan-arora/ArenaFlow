@@ -1,11 +1,7 @@
 import { useEffect, useState } from 'react';
 
-/**
- * Tracks browser connectivity via the `online`/`offline` window events.
- * Returns the current offline flag and a setter, so callers can also force
- * offline mode themselves (e.g. after a request fails with a network error).
- */
-export function useOnlineStatus(): [boolean, (value: boolean) => void] {
+// Only browser connectivity events change this flag.
+export function useOnlineStatus(): boolean {
   const [isOffline, setIsOffline] = useState(() => !navigator.onLine);
 
   useEffect(() => {
@@ -23,5 +19,5 @@ export function useOnlineStatus(): [boolean, (value: boolean) => void] {
     };
   }, []);
 
-  return [isOffline, setIsOffline];
+  return isOffline;
 }

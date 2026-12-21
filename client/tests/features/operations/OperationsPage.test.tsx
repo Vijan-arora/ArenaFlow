@@ -101,3 +101,35 @@ describe('OperationsPage', () => {
     expect(await screen.findByText(/redirect to North gates/)).toBeInTheDocument();
   });
 });
+
+it('keeps staff credentials in memory and allows a manual refresh', async () => {
+  const fetch = vi
+    .spyOn(api, 'fetchSnapshot')
+    .mockRejectedValueOnce(new api.ApiError('STAFF_ONLY', 'Authenticate'))
+    .mockResolvedValue({ ...SNAPSHOT, demo: false });
+  const user = userEvent.setup();
+  render(<OperationsPage />);
+  await user.type(await screen.findByLabelText('Staff access token'), 'sample');
+  await user.click(screen.getByText('Unlock dashboard'));
+  await screen.findByText('South Concourse');
+  expect(fetch).toHaveBeenCalledWith('sample');
+  await user.click(screen.getByText('Refresh dashboard'));
+  expect(fetch).toHaveBeenCalledTimes(3);
+  expect(localStorage.length).toBe(0);
+});
+
+it('labels a local summary when AI fails', async () => {
+  vi.spyOn(api, 'fetchSnapshot').mockResolvedValue(SNAPSHOT);
+  vi.spyOn(api, 'requestBriefing').mockRejectedValue(new api.ApiError('AI_DISABLED', 'No key'));
+  const user = userEvent.setup();
+  render(<OperationsPage />);
+  await user.click(await screen.findByText('Generate AI briefing'));
+  expect(await screen.findByText(/Local summary/)).toBeVisible();
+});
+
+it('shows an explicit empty state when offline', () => {
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+  render(<OperationsPage />);
+  expect(screen.getByText(/No saved snapshot/)).toBeVisible();
+  expect(screen.queryByText(/Loading operations/)).toBeNull();
+});

@@ -27,7 +27,7 @@ describe('error-handler middleware', () => {
 
       const jsonMock = vi.fn();
       const statusMock = vi.fn().mockImplementation(() => ({ json: jsonMock }));
-      const res = { status: statusMock } as unknown as Response;
+      const res = { status: statusMock, getHeader: vi.fn() } as unknown as Response;
 
       const next = vi.fn() as NextFunction;
 
@@ -45,7 +45,7 @@ describe('error-handler middleware', () => {
 
       const jsonMock = vi.fn();
       const statusMock = vi.fn().mockImplementation(() => ({ json: jsonMock }));
-      const res = { status: statusMock } as unknown as Response;
+      const res = { status: statusMock, getHeader: vi.fn() } as unknown as Response;
 
       const next = vi.fn() as NextFunction;
 
@@ -63,7 +63,7 @@ describe('error-handler middleware', () => {
 
       const jsonMock = vi.fn();
       const statusMock = vi.fn().mockImplementation(() => ({ json: jsonMock }));
-      const res = { status: statusMock } as unknown as Response;
+      const res = { status: statusMock, getHeader: vi.fn() } as unknown as Response;
 
       const next = vi.fn() as NextFunction;
 

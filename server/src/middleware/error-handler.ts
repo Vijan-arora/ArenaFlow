@@ -37,7 +37,7 @@ export function errorHandler(
       method: req.method,
       path: req.path,
       reason: appError.message,
-      requestId: res.getHeader?.('X-Request-Id'),
+      requestId: res.getHeader('X-Request-Id'),
     },
     'Request failed',
   );

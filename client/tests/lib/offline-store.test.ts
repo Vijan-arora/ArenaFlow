@@ -1,103 +1,84 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
 import {
-  getOfflineAssistantResponse,
-  getOpsSnapshot,
   getVenueData,
-  saveOpsSnapshot,
   saveVenueData,
+  getOfflineAssistantResponse as answer,
+  saveOpsSnapshot,
+  getOpsSnapshot,
 } from '../../src/lib/offline-store.js';
-import type { OpsSnapshot, VenueProfile } from '../../src/lib/api-types.js';
+import { QUICK_ACTIONS } from '../../src/features/assistant/assistant-content.js';
+import type { OpsSnapshot } from '../../src/lib/api-types.js';
 
-describe('offline-store', () => {
-  beforeEach(() => {
-    localStorage.clear();
-  });
+beforeEach(() => {
+  localStorage.clear();
+});
 
-  it('saves and retrieves venue data correctly', () => {
-    const mockVenue = { name: 'Estadio Azteca Mock', capacity: 80000 } as unknown as VenueProfile;
-    saveVenueData(mockVenue);
-    expect(getVenueData()).toEqual(mockVenue);
-  });
+const snapshot: OpsSnapshot = {
+  demo: true,
+  revision: '1',
+  observedAt: null,
+  generatedAt: new Date().toISOString(),
+  zones: [{ id: 'a', name: 'A', capacity: 100, occupancy: 65, densityPct: 65, status: 'busy' }],
+  incidents: [],
+  sustainability: { waterRefillCount: 1, co2SavedKg: 0, energyKwh: 0, wasteDivertedPct: 50 },
+};
 
-  it('falls back to default venue data if cache is empty', () => {
-    const venue = getVenueData();
-    expect(venue.name).toBe('Estadio Azteca');
-    expect(venue.gates.length).toBe(6);
-  });
-
-  it('saves and retrieves operations snapshot correctly', () => {
-    const mockSnapshot = {
-      generatedAt: '2026-07-12T10:00:00Z',
-      zones: [],
-      incidents: [],
-    } as unknown as OpsSnapshot;
-    saveOpsSnapshot(mockSnapshot);
-    expect(getOpsSnapshot()).toEqual(mockSnapshot);
-  });
-
-  it('returns null if there is no cached snapshot', () => {
+describe('offline data', () => {
+  it('uses saved locations and rejects incompatible records', () => {
+    const venue = structuredClone(getVenueData());
+    venue.facilities.find((f) => f.id === 'prayer-room')!.location = 'Test location';
+    saveVenueData(venue);
+    expect(answer('prayer room', 'en')).toContain('Test location');
+    localStorage.setItem('arenaflow_venue_data_v2', '{}');
+    expect(answer('prayer', 'en')).toContain('East Stand');
+    saveOpsSnapshot(snapshot);
+    expect(getOpsSnapshot()).toEqual(snapshot);
+    saveOpsSnapshot({ ...snapshot, demo: false });
     expect(getOpsSnapshot()).toBeNull();
+    for (const data of [
+      '{}',
+      '{',
+      JSON.stringify({ ...snapshot, generatedAt: '2020-01-01T00:00:00Z' }),
+    ]) {
+      localStorage.setItem('arenaflow_ops_snapshot', data);
+      expect(getOpsSnapshot()).toBeNull();
+    }
   });
-
-  it('handles localStorage throw errors on getVenueData, saveOpsSnapshot, and getOpsSnapshot', () => {
-    const getSpy = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
-      throw new Error('Storage disabled');
-    });
-    const setSpy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-      throw new Error('Quota exceeded');
-    });
-
-    // Should fall back to default venue data
+  it('can run without storage access', () => {
     const venue = getVenueData();
-    expect(venue.name).toBe('Estadio Azteca');
-
-    // Should fail silently
-    saveOpsSnapshot({} as unknown as OpsSnapshot);
-
-    // Should return null
-    expect(getOpsSnapshot()).toBeNull();
-
-    getSpy.mockRestore();
-    setSpy.mockRestore();
+    const storage = vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
+      throw new Error('Blocked');
+    });
+    try {
+      saveVenueData(venue);
+      saveOpsSnapshot(snapshot);
+      expect(getVenueData()).toEqual(venue);
+      expect(getOpsSnapshot()).toBeNull();
+    } finally {
+      storage.mockRestore();
+    }
   });
-
-  describe('getOfflineAssistantResponse', () => {
-    it('returns gates information for gate queries', () => {
-      expect(getOfflineAssistantResponse('What gate should I use?', 'en')).toContain(
-        'Gates 1 to 6',
-      );
-      expect(getOfflineAssistantResponse('بوابة', 'ar')).toContain('البوابات من 1 إلى 6');
-      expect(getOfflineAssistantResponse('puerta', 'es')).toContain('puertas 1 a 6');
-      expect(getOfflineAssistantResponse('porte', 'fr')).toContain('portes 1 à 6');
-      expect(getOfflineAssistantResponse('portão', 'pt')).toContain('portões 1 a 6');
+  it('answers all shortcuts and avoids matching eat in seating', () => {
+    const expected = ['Gate 4', 'Gate 6', 'section 205', 'Tren Ligero', 'next to each food court'];
+    QUICK_ACTIONS.forEach((q, i) => {
+      expect(answer(q, 'en')).toContain(expected[i]!);
     });
-
-    it('returns facilities information for food/water/prayer/family queries', () => {
-      expect(getOfflineAssistantResponse('Where can I get water?', 'en')).toContain('Food Courts');
-      expect(getOfflineAssistantResponse('comida', 'es')).toContain('áreas de comida');
-      expect(getOfflineAssistantResponse('طعام', 'ar')).toContain('صالات طعام');
-      expect(getOfflineAssistantResponse('nourriture', 'fr')).toContain('restaurants');
-      expect(getOfflineAssistantResponse('refeição', 'pt')).toContain('alimentação');
-    });
-
-    it('returns transit information for metro/transport/shuttle queries', () => {
-      expect(getOfflineAssistantResponse('How to take metro?', 'en')).toContain('Tren Ligero');
-      expect(getOfflineAssistantResponse('مترو', 'ar')).toContain('القطار الخفيف');
-      expect(getOfflineAssistantResponse('autobús', 'es')).toContain('Tren Ligero');
-      expect(getOfflineAssistantResponse('shuttle', 'fr')).toContain('Tren Ligero');
-      expect(getOfflineAssistantResponse('ônibus', 'pt')).toContain('Tren Ligero');
-    });
-
-    it('returns accessibility information for wheelchair/mobility queries', () => {
-      expect(getOfflineAssistantResponse('wheelchair access', 'en')).toContain('Step-free gates');
-      expect(getOfflineAssistantResponse('accesible', 'es')).toContain('puertas accesibles');
-      expect(getOfflineAssistantResponse('كرسي', 'ar')).toContain('المدرج الغربي');
-      expect(getOfflineAssistantResponse('fauteuil', 'fr')).toContain('tribune ouest');
-      expect(getOfflineAssistantResponse('cadeira', 'pt')).toContain('arquibancada oeste');
-    });
-
-    it('returns default guidelines for unmatched queries', () => {
-      expect(getOfflineAssistantResponse('Hello!', 'en')).toContain('Guest Services Desks');
-    });
+    expect(answer('accessible seating', 'en')).not.toContain('Food Court');
+    expect(answer('first aid', 'en')).toContain('Gate 3');
+    expect(answer('sensory room', 'en')).toContain('230');
+    expect(answer('gate', 'en')).toContain('Gate 6');
+    expect(answer('wheelchair section 220', 'en')).toContain('Guest Services');
+    expect(answer('section 999', 'en')).toContain('Guest Services');
+    expect(answer('unknown', 'en')).toContain('Guest Services');
+  });
+  it('matches questions in each language', () => {
+    expect(answer('¿Qué puerta para la sección 150?', 'es')).toContain('Puerta 4');
+    expect(answer('Où est la salle de prière ?', 'fr')).toContain('205');
+    expect(answer('Onde fica o metrô?', 'pt')).toContain('Tren Ligero');
+    expect(answer('أين الماء؟', 'ar')).toContain('Refill');
+    const venue = structuredClone(getVenueData());
+    venue.facilities = venue.facilities.filter((f) => f.id !== 'sensory-room');
+    saveVenueData(venue);
+    expect(answer('sensory room', 'en')).toContain('Guest Services');
   });
 });

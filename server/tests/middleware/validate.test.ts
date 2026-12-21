@@ -67,14 +67,14 @@ describe('validate middleware', () => {
     it('should return "Invalid request" if error has no issues', () => {
       // Create a Zod error with empty issues array
       const zodError = new z.ZodError([]);
-      
+
       const req = { body: {} } as unknown as Request;
       const res = {} as Response;
       const next = vi.fn();
 
       // Trigger validation which will throw a badRequest AppError with "Invalid request" message
       validateBody(z.any().refine(() => false, { message: 'never' }))(req, res, next);
-      
+
       const next2 = vi.fn();
       // Let's call the validation directly or assert on validation with a custom empty issue
       // We can also trigger the middleware with a mock schema that fails and returns empty issues
@@ -82,7 +82,7 @@ describe('validate middleware', () => {
       // but simpler is to mock z.ZodError.prototype.issues to be empty.
       const originalIssues = Object.getOwnPropertyDescriptor(zodError, 'issues');
       Object.defineProperty(zodError, 'issues', { value: [] });
-      
+
       // Let's trigger a parse failure manually by mocking z.ZodType schema's safeParse
       const customSchema = {
         safeParse: () => ({ success: false, error: zodError }),

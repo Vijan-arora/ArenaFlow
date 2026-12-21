@@ -52,16 +52,37 @@ describe('operations API calls', () => {
     mockFetch({
       ok: true,
       json: () =>
-        Promise.resolve({ zones: [], incidents: [], sustainability: {}, generatedAt: 'now' }),
+        Promise.resolve({
+          demo: true,
+          revision: '1',
+          observedAt: null,
+          zones: [
+            { id: 'a', name: 'A', capacity: 100, occupancy: 65, densityPct: 65, status: 'busy' },
+          ],
+          incidents: [],
+          sustainability: {
+            wasteDivertedPct: 50,
+            waterRefillCount: 5,
+            energyKwh: 10,
+            co2SavedKg: 0,
+          },
+          generatedAt: '2026-07-12T00:00:00Z',
+        }),
     });
     const snapshot = await fetchSnapshot();
-    expect(snapshot.generatedAt).toBe('now');
+    expect(snapshot.generatedAt).toBe('2026-07-12T00:00:00Z');
   });
 
   it('requestBriefing returns the briefing payload', async () => {
     mockFetch({
       ok: true,
-      json: () => Promise.resolve({ briefing: 'TOP RISKS', generatedAt: 'now' }),
+      json: () =>
+        Promise.resolve({
+          briefing: 'TOP RISKS',
+          revision: '1',
+          snapshotAt: '2026-07-12T00:00:00Z',
+          generatedAt: '2026-07-12T00:00:00Z',
+        }),
     });
     const briefing = await requestBriefing();
     expect(briefing.briefing).toBe('TOP RISKS');
@@ -97,4 +118,11 @@ describe('operations API calls', () => {
     expect(error).toBeInstanceOf(ApiError);
     expect((error as ApiError).code).toBe('UNKNOWN');
   });
+});
+
+it('rejects malformed success responses', async () => {
+  mockFetch({ ok: true, json: () => Promise.reject(new Error('invalid')) });
+  await expect(fetchSnapshot('sample')).rejects.toMatchObject({ code: 'INVALID_DATA' });
+  mockFetch({ ok: true, json: () => Promise.resolve({ answer: '' }) });
+  await expect(askAssistant('question', 'en')).rejects.toMatchObject({ code: 'INVALID_DATA' });
 });
