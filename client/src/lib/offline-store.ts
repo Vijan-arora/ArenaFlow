@@ -261,14 +261,19 @@ const intents = [
   ['gate', /gate|entrance|puerta|porte|portão|بواب/],
 ] as const;
 
-export function getOfflineAssistantResponse(question: string, language: SupportedLanguage): string {
-  const venue = getVenueData();
-  const [guide, stepFree, gateLabel, help, sectionLabel] = labels[language];
+function resolveQuestion(question: string) {
   const quick = quickQuestions.get(question);
   const q = question.toLowerCase().replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 1632));
   const section =
     quick === 'section-150' ? '150' : /(?:section|sección|seção|قسم)\s*(\d+)/.exec(q)?.[1];
   const intent = quick ?? intents.find(([, pattern]) => pattern.test(q))?.[0];
+  return { section, intent };
+}
+
+export function getOfflineAssistantResponse(question: string, language: SupportedLanguage): string {
+  const venue = getVenueData();
+  const [guide, stepFree, gateLabel, help, sectionLabel] = labels[language];
+  const { section, intent } = resolveQuestion(question);
   const accessible = venue.gates
     .filter((g) => g.accessible)
     .map((g) => g.id.replace('gate-', ''))
