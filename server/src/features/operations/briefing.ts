@@ -1,13 +1,13 @@
 // AI operations briefing: turns the live snapshot into prioritized,
 // actionable recommendations for the venue operations team.
 import { BRIEFING_CACHE_TTL_MS, CACHE_MAX_ENTRIES } from '../../config/constants.js';
+import { VENUE } from '../../lib/venue/venue-data.js';
 import { generateText } from '../../lib/gemini.js';
 import { TtlCache } from '../../lib/ttl-cache.js';
 import { getSnapshot } from './service.js';
 import type { OpsBriefing, OpsSnapshot } from './types.js';
 
 const briefingCache = new TtlCache<OpsBriefing>(BRIEFING_CACHE_TTL_MS, CACHE_MAX_ENTRIES);
-const BRIEFING_CACHE_KEY = 'latest';
 
 function describeSnapshot(snapshot: OpsSnapshot): string {
   const zoneLines = snapshot.zones.map(
@@ -20,6 +20,8 @@ function describeSnapshot(snapshot: OpsSnapshot): string {
   );
   const s = snapshot.sustainability;
   return [
+    'DEMO GATE MAP:',
+    ...VENUE.gates.map((g) => g.name + ' serves ' + g.serves),
     'ZONE DENSITY:',
     ...zoneLines,
     'INCIDENTS:',
@@ -39,7 +41,7 @@ function describeSnapshot(snapshot: OpsSnapshot): string {
 export function buildBriefingPrompt(snapshot: OpsSnapshot): string {
   return [
     'You are the operations intelligence assistant for Estadio Azteca during the FIFA World Cup 2026.',
-    'From the live venue data below, write a briefing for the stadium operations director with',
+    'Use only the supplied data. Do not infer unmapped routes or gate changes. From the data below, write a briefing for the stadium operations director with',
     'exactly these four plain-text sections, each a short dash list (no markdown headings or bold):',
     'TOP RISKS — the 2-3 most pressing crowd or incident risks right now.',
     'CROWD ACTIONS — concrete redirections, gate changes or staffing moves, named by zone and gate.',
@@ -47,9 +49,9 @@ export function buildBriefingPrompt(snapshot: OpsSnapshot): string {
     'SUSTAINABILITY — one observation and one action based on the metrics.',
     'Be specific and decisive; under 220 words total.',
     '',
-    '--- LIVE VENUE DATA ---',
+    '--- VENUE DATA ---',
     describeSnapshot(snapshot),
-    '--- END LIVE VENUE DATA ---',
+    '--- END VENUE DATA ---',
   ].join('\n');
 }
 
@@ -59,14 +61,19 @@ export function buildBriefingPrompt(snapshot: OpsSnapshot): string {
  * inference on effectively unchanged data.
  */
 export async function generateBriefing(): Promise<OpsBriefing> {
-  const cached = briefingCache.get(BRIEFING_CACHE_KEY);
+  const snapshot = await getSnapshot();
+  const cached = briefingCache.get(snapshot.revision);
   if (cached !== undefined) {
     return cached;
   }
-  const snapshot = await getSnapshot();
   const briefing = await generateText(buildBriefingPrompt(snapshot));
-  const opsBriefing: OpsBriefing = { briefing, generatedAt: new Date().toISOString() };
-  briefingCache.set(BRIEFING_CACHE_KEY, opsBriefing);
+  const opsBriefing: OpsBriefing = {
+    briefing,
+    revision: snapshot.revision,
+    snapshotAt: snapshot.generatedAt,
+    generatedAt: new Date().toISOString(),
+  };
+  briefingCache.set(snapshot.revision, opsBriefing);
   return opsBriefing;
 }
 

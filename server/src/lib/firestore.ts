@@ -8,9 +8,9 @@ import { logger } from './logger.js';
 
 /** Firestore collection names used by the operations feature. */
 export const COLLECTIONS = {
-  zones: 'zones',
-  incidents: 'incidents',
-  sustainability: 'sustainability',
+  zones: env.STAFF_TOKEN ? 'zones' : 'demo_zones',
+  incidents: env.STAFF_TOKEN ? 'incidents' : 'demo_incidents',
+  sustainability: env.STAFF_TOKEN ? 'sustainability' : 'demo_sustainability',
 } as const;
 
 /** Document id of the single sustainability metrics document. */
@@ -20,7 +20,7 @@ let client: Firestore | undefined;
 
 /** Returns the shared Firestore client, creating it on first use. */
 export function getFirestore(): Firestore {
-  if (env.USE_FAKE_FIRESTORE) {
+  if (env.USE_FAKE_FIRESTORE && !env.STAFF_TOKEN) {
     if (!client) {
       logger.info('Using fake in-memory Firestore database for local development');
       client = new FakeFirestore().asFirestore();

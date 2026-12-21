@@ -6,6 +6,9 @@ import { useOperations } from '../../../src/features/operations/useOperations.js
 import type { OpsBriefing, OpsSnapshot } from '../../../src/lib/api-types.js';
 
 const SNAPSHOT: OpsSnapshot = {
+  demo: true,
+  observedAt: null,
+  revision: 'one',
   zones: [],
   incidents: [],
   sustainability: { wasteDivertedPct: 60, energyKwh: 1, waterRefillCount: 2, co2SavedKg: 3 },
@@ -64,7 +67,12 @@ describe('useOperations', () => {
     });
 
     await act(async () => {
-      resolveBriefing({ briefing: 'DONE', generatedAt: '2026-07-12' });
+      resolveBriefing({
+        revision: 'one',
+        snapshotAt: '2026-07-06T17:10:00Z',
+        briefing: 'DONE',
+        generatedAt: '2026-07-12',
+      });
       await briefingPromise;
     });
 

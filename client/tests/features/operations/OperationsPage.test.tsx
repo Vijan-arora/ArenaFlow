@@ -7,6 +7,9 @@ import * as api from '../../../src/lib/api.js';
 import type { OpsSnapshot } from '../../../src/lib/api-types.js';
 
 const SNAPSHOT: OpsSnapshot = {
+  demo: true,
+  observedAt: null,
+  revision: 'one',
   zones: [
     {
       id: 'south-concourse',
@@ -84,6 +87,8 @@ describe('OperationsPage', () => {
   it('generates an AI briefing on demand', async () => {
     vi.spyOn(api, 'fetchSnapshot').mockResolvedValue(SNAPSHOT);
     vi.spyOn(api, 'requestBriefing').mockResolvedValue({
+      revision: 'one',
+      snapshotAt: '2026-07-06T17:10:00Z',
       briefing: 'TOP RISKS\n- South Concourse critical, redirect to North gates.',
       generatedAt: '2026-07-06T17:11:00.000Z',
     });

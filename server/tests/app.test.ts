@@ -138,3 +138,23 @@ it.each([
   expect(res.header['x-request-id']).toBeTruthy();
   expect(res.body.error.message.length).toBeLessThan(100);
 });
+
+it('requires authorization for both private operations routes', async () => {
+  const { env } = await import('../src/config/env.js');
+  try {
+    env.STAFF_TOKEN = 'x'.repeat(32);
+    await request(app).get('/api/operations/snapshot').expect(401);
+    await request(app)
+      .post('/api/operations/briefing')
+      .set('Authorization', 'Bearer ' + 'y'.repeat(32))
+      .expect(401);
+    const res = await request(app)
+      .get('/api/operations/snapshot')
+      .set('Authorization', 'Bearer ' + env.STAFF_TOKEN)
+      .expect(200);
+    expect(res.body.demo).toBe(false);
+    expect(res.headers['cache-control']).toBe('no-store');
+  } finally {
+    delete env.STAFF_TOKEN;
+  }
+});

@@ -15,6 +15,7 @@ const envSchema = z
     PORT: z.coerce.number().int().positive().default(DEFAULT_PORT),
     GEMINI_API_KEY: z.string().trim().default(''),
     GEMINI_MODEL: z.string().min(1).default('gemini-3.5-flash-lite'),
+    STAFF_TOKEN: z.string().trim().min(32).optional(),
     GOOGLE_CLOUD_PROJECT: z.string().optional(),
     ALLOWED_ORIGINS: z.string().default(''),
     LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),

@@ -49,6 +49,9 @@ describe('App routing', () => {
 
   it('lazy-loads the operations route on navigation', async () => {
     vi.spyOn(api, 'fetchSnapshot').mockResolvedValue({
+      demo: true,
+      observedAt: null,
+      revision: 'one',
       zones: [],
       incidents: [],
       sustainability: { wasteDivertedPct: 1, energyKwh: 2, waterRefillCount: 3, co2SavedKg: 4 },
