@@ -20,7 +20,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'node server/dist/index.js',
+    command: `node --input-type=module -e "delete process.env.STAFF_TOKEN; await import('./server/dist/index.js')"`,
     url: 'http://localhost:8080/api/health',
     reuseExistingServer: false,
     timeout: 120_000,
